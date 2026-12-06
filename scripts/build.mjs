@@ -130,7 +130,8 @@ const html = `<!doctype html>
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
-  <meta name="theme-color" content="#f3f0e8"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="theme-color" content="#0c1018"/>
   <meta name="description" content="Deterministic Indian Astrology (Jyotisha) Observatory — Sidereal Kala-Chakra wheel, interactive map & Indian district picker, detailed Double-Transit life events, multi-scale timeline, Vedic calendar, and Spouse / Partner synastry."/>
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-status-bar-style" content="default"/>

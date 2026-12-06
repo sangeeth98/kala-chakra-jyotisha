@@ -12,10 +12,12 @@ A deterministic, zero-backend **Indian Astrology (*Jyotisha*) Observatory** engi
 - Built-in **160+ Indian districts & global cities** offline gazetteer plus live **OpenStreetMap Nominatim** district/town lookup and reverse geocoding.
 - Interactive **Canvas Slippy-Tile Map** with touch/mouse pan, zoom, India (`IN`) & World presets, and instant tap-to-pin coordinate & timezone estimation (with crisp vector coastline fallback when offline).
 
-### 2. Reworked Kala-Chakra Celestial Sky Wheel & Kundali Studio
-- Clean, uncluttered Retina SVG **Kala-Chakra Wheel** displaying the 27-Nakshatra outer rim, 12-Rashi ring with Sarvashtakavarga Bindu strength arcs, Eastern Horizon (`LAGNA`) indicator (`Lagna East` / `Aries Top` toggle), outer **Gochara (Live Transit)** orbs, inner **Natal Janma** anchors, Rahu–Ketu nodal axis, and curved **Drishti** aspect chords.
-- Interactive **Kundali Matrix** supporting **North Indian Diamond (D-1)**, **South Indian Rashi Grid**, **Navamsha (D-9 Marriage & Dharma)**, **Dashamsha (D-10 Career & Authority)**, and **Gochara Now** overlays.
-- Complete **Janma Panchanga**, **Classical Parashari Yogas**, and responsive 9-Navagraha table showing **Functional Lordship**, **Shadbala (Rupas)**, **Vargottama**, and **Combustion**.
+### 2. Dual-Mode Experience: Gamified 3D Cockpit (Laptop & iPad) + Mobile-First Layout
+- **Laptop & iPad (`>= 768px`)**: Opens directly into a full-viewport **Gamified 3D Observatory Cockpit** featuring a 60 FPS interactive 3D perspective **Kala-Chakra Celestial Orrery** (zero glass dome, zero CAD cutaway — pure luminous 3D astrolabe with non-reversed orbit/pan/zoom, Saturn's tilted 3D rings, 3D extruded Bindu crystal towers, dynamic orbital trails during era warps, selective curved 3D Drishti light arcs, and clickable 3D planet spheres).
+  - **Floating Expandable HUD Wings**: Live animated RPG-style **Life-Force Telemetry Gauges** (*Artha, Dharma, Kama, Moksha, Vitality*), **Active Turning Point Quest Tracker** (`◀ Prev` / `Next ▶` warp), interactive **Mini-Kundali Matrix**, and **Selected Graha Inspector** (with `◫ Zen` mode to hide side panels and `✦ Cosmos` / `☀ Studio` theme toggle).
+  - **1-Click Period & Time Warp Deck**: Toggle instantaneously between **Mahadasha Eras**, **Sub-Periods (Antardashas)**, and **Turning Points**, or click glowing milestone diamonds on the timeline scrubber to smoothly warp time across the 3D sky.
+  - **Frosted-Glass Analysis Overlays**: Open **Timeline & Events**, **Vedic Calendar**, **Dashas & Tune**, or secondary **Partner / Spouse** right over the living 3D stage while keeping the bottom Period Warp Deck active underneath (plus a 1-click `⊞ Reader` mode switch).
+- **Mobile Phones (`< 768px`)**: Automatically presents a streamlined, touch-first mobile layout with a Retina SVG Kala-Chakra sky wheel, Kundali switcher (`North D-1`, `South`, `D-9`, `D-10`, `Gochara`), compact sticky time ribbon, and bottom tab navigation.
 
 ### 3. Global Fluid Time Ribbon & Multi-Scale Life Timeline
 - Scrub smoothly across ages `0–100y` from any view with `Play/Pause`, variable speeds (`1 wk/s` up to `2.5 yr/s`), fine steps (`±1Y`, `±1M`, `±1D`), exact date jump, `Birth`, and `Today`.

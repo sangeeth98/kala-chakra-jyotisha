@@ -4,6 +4,8 @@
    (44px coarse targets, safe-area insets, scroll-padding), responsive-table, dialog, tabs, slider. */
 
 :root {
+  color-scheme: light dark;
+  accent-color: #c83e1d;
   --bg-page: #f3f0e8;
   --bg-card: #ffffff;
   --bg-subtle: #f7f5ee;
@@ -825,3 +827,692 @@ details.astro-details summary {
   flex-shrink: 0;
 }
 .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+/* Hide desktop 3D Cockpit switch on narrow mobile phones (< 768px) */
+.btn-cockpit-switch {
+  display: none;
+  background: #141b2d;
+  border-color: #334155;
+  color: #fde68a;
+}
+@media (min-width: 768px) {
+  .btn-cockpit-switch { display: inline-flex; }
+}
+
+/* Explicit theme-driven color-scheme & scrollbar styling on root (modern-web-guidance: dark-mode) */
+html[data-theme="cosmos"] {
+  color-scheme: dark;
+  accent-color: #f97316;
+  scrollbar-color: #475569 #0f172a;
+}
+html[data-theme="light"] {
+  color-scheme: light;
+  accent-color: #c83e1d;
+  scrollbar-color: #a8a295 #f3f0e8;
+}
+body.cockpit-locked {
+  overflow: hidden;
+  block-size: 100dvh;
+}
+[hidden] { display: none !important; }
+
+/* ============================================================================
+   GAMIFIED 3D OBSERVATORY COCKPIT (Laptop & iPad >= 768px)
+   ============================================================================ */
+.cockpit-shell {
+  --ck-glass: rgba(13, 18, 32, 0.78);
+  --ck-glass-strong: rgba(10, 15, 28, 0.90);
+  --ck-border: rgba(148, 163, 184, 0.20);
+  --ck-border-hi: rgba(251, 146, 60, 0.55);
+  --ck-ink: #f1f5f9;
+  --ck-ink-sec: #cbd5e1;
+  --ck-ink-mute: #94a3b8;
+  --ck-accent: #f97316;
+  --ck-accent-soft: rgba(249, 115, 22, 0.18);
+  --ck-chip-bg: rgba(30, 41, 59, 0.72);
+  --ck-chip-hover: rgba(51, 65, 85, 0.88);
+  --ck-shadow: 0 12px 32px rgba(2, 6, 23, 0.48);
+
+  position: fixed;
+  inset: 0;
+  inline-size: 100dvw;
+  block-size: 100dvh;
+  overflow: hidden;
+  color: var(--ck-ink);
+  user-select: none;
+}
+
+.cockpit-shell[data-theme="studio"] {
+  --ck-glass: rgba(255, 253, 249, 0.84);
+  --ck-glass-strong: rgba(255, 253, 249, 0.94);
+  --ck-border: rgba(180, 174, 160, 0.65);
+  --ck-border-hi: rgba(200, 62, 29, 0.60);
+  --ck-ink: #16181d;
+  --ck-ink-sec: #3e434d;
+  --ck-ink-mute: #5a606c;
+  --ck-accent: #c83e1d;
+  --ck-accent-soft: rgba(200, 62, 29, 0.12);
+  --ck-chip-bg: rgba(255, 255, 255, 0.86);
+  --ck-chip-hover: rgba(247, 245, 238, 1);
+  --ck-shadow: 0 10px 28px rgba(22, 24, 29, 0.12);
+}
+
+.cockpit-canvas {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+.cockpit-canvas:active { cursor: grabbing; }
+
+/* Top Floating Command Dock */
+.ck-topbar {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top, 0px));
+  left: max(12px, env(safe-area-inset-left, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 14px;
+  background: var(--ck-glass);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--ck-border);
+  box-shadow: var(--ck-shadow);
+}
+.ck-top-left, .ck-top-right, .ck-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+}
+.ck-id-block {
+  min-inline-size: 0;
+  margin-inline-end: 4px;
+}
+.ck-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+.ck-sub {
+  font-size: 11px;
+  color: var(--ck-ink-mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-inline-size: 240px;
+}
+
+.ck-nav {
+  background: rgba(127, 127, 127, 0.08);
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--ck-border);
+}
+.ck-tab {
+  border: 0;
+  background: transparent;
+  color: var(--ck-ink-sec);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  min-block-size: 32px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.ck-tab:hover { background: var(--ck-chip-hover); color: var(--ck-ink); }
+.ck-tab[aria-selected="true"] {
+  background: var(--ck-accent);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 2px 10px rgba(249, 115, 22, 0.35);
+}
+.ck-tab-spouse { color: #c084fc; }
+.cockpit-shell[data-theme="studio"] .ck-tab-spouse { color: #7c3aed; }
+.ck-tab-spouse[aria-selected="true"] {
+  background: #7c3aed;
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(124, 58, 237, 0.38);
+}
+
+/* Cockpit Pill Controls */
+.ck-pill {
+  border: 1px solid var(--ck-border);
+  background: var(--ck-chip-bg);
+  color: var(--ck-ink);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px 10px;
+  min-block-size: 30px;
+  min-inline-size: 30px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 130ms ease, border-color 130ms ease, transform 110ms ease;
+}
+.ck-pill:hover { background: var(--ck-chip-hover); border-color: var(--ck-border-hi); }
+.ck-pill:active { transform: scale(0.97); }
+.ck-pill-xs { font-size: 11px; padding: 3px 8px; min-block-size: 27px; }
+.ck-pill-accent {
+  background: var(--ck-accent);
+  border-color: var(--ck-accent);
+  color: #fff;
+  font-weight: 700;
+}
+.ck-pill-accent:hover { filter: brightness(1.08); background: var(--ck-accent); }
+.ck-pill.active, .ck-pill[aria-pressed="true"] {
+  background: var(--ck-accent-soft);
+  border-color: var(--ck-accent);
+  color: var(--ck-ink);
+  font-weight: 700;
+}
+.ck-icon-btn {
+  border: 1px solid var(--ck-border);
+  background: var(--ck-chip-bg);
+  color: var(--ck-ink);
+  width: 26px;
+  height: 26px;
+  min-block-size: 26px;
+  min-inline-size: 26px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  cursor: pointer;
+}
+.ck-icon-btn:hover { border-color: var(--ck-accent); color: var(--ck-accent); }
+
+/* Floating Left & Right HUD Wings */
+.ck-wing {
+  position: absolute;
+  top: 72px;
+  bottom: 132px;
+  z-index: 20;
+  inline-size: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  pointer-events: none;
+  transition: opacity 200ms ease, transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ck-wing-left { left: max(12px, env(safe-area-inset-left, 0px)); }
+.ck-wing-right { right: max(12px, env(safe-area-inset-right, 0px)); }
+
+.cockpit-shell.zen .ck-wing-left { opacity: 0; transform: translateX(-28px); pointer-events: none; }
+.cockpit-shell.zen .ck-wing-right { opacity: 0; transform: translateX(28px); pointer-events: none; }
+.cockpit-shell.zen .ck-hud-card { pointer-events: none; }
+
+.ck-hud-card {
+  pointer-events: auto;
+  background: var(--ck-glass);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--ck-border);
+  border-radius: 13px;
+  padding: 11px 13px;
+  box-shadow: var(--ck-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ck-hud-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ck-hud-title {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--ck-ink-sec);
+}
+.ck-hud-sub {
+  font-size: 11px;
+  color: var(--ck-ink-mute);
+  line-height: 1.3;
+}
+.ck-score-pill {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ck-accent-soft);
+  color: var(--ck-accent);
+  border: 1px solid var(--ck-border-hi);
+}
+
+/* Animated RPG / Telemetry Gauges */
+.ck-gauges { display: flex; flex-direction: column; gap: 6px; }
+.ck-gauge-row { display: flex; flex-direction: column; gap: 3px; }
+.ck-gauge-lbl {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--ck-ink-sec);
+}
+.ck-gauge-lbl b { font-family: 'JetBrains Mono', monospace; color: var(--ck-ink); }
+.ck-gauge-bar {
+  block-size: 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+}
+.ck-gauge-fill {
+  block-size: 100%;
+  border-radius: 999px;
+  transition: width 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ck-alerts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.cockpit-shell[data-theme="cosmos"] .ck-alerts .badge-good,
+.cockpit-shell[data-theme="cosmos"] .ck-graha-readout .badge-good { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+.cockpit-shell[data-theme="cosmos"] .ck-alerts .badge-blue { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
+.cockpit-shell[data-theme="cosmos"] .ck-alerts .badge-violet { background: rgba(168, 85, 247, 0.22); color: #d8b4fe; }
+.cockpit-shell[data-theme="cosmos"] .ck-alerts .badge-accent,
+.cockpit-shell[data-theme="cosmos"] .ck-graha-readout .badge-accent { background: rgba(249, 115, 22, 0.22); color: #fdba74; }
+
+/* Active Chapter & Quest Box */
+.ck-prog-track {
+  block-size: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+}
+.ck-prog-fill {
+  block-size: 100%;
+  background: linear-gradient(90deg, #f97316, #facc15);
+  transition: width 220ms ease;
+}
+.ck-quest-box {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(127, 127, 127, 0.08);
+  border: 1px solid var(--ck-border);
+}
+.ck-quest-tag { font-size: 10px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; }
+.ck-quest-title { font-size: 12.5px; font-weight: 800; line-height: 1.3; margin-bottom: 3px; }
+.ck-quest-desc {
+  font-size: 11.5px;
+  color: var(--ck-ink-sec);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ck-quest-actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.ck-quest-actions .ck-pill { flex: 1 1 auto; }
+
+/* Right Wing Mini-Kundali & Graha Dock */
+.ck-mini-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.ck-mini-tab {
+  border: 1px solid var(--ck-border);
+  background: var(--ck-chip-bg);
+  color: var(--ck-ink-sec);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 6px;
+  min-block-size: 24px;
+  min-inline-size: auto;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.ck-mini-tab.active {
+  background: var(--ck-accent);
+  border-color: var(--ck-accent);
+  color: #fff;
+}
+.ck-kundali-box {
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid var(--ck-border);
+  background: #fffdf9;
+  padding: 3px;
+}
+.ck-graha-dock {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.ck-g-btn {
+  border: 1px solid var(--ck-border);
+  background: var(--ck-chip-bg);
+  color: var(--ck-ink);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 5px;
+  min-block-size: 27px;
+  min-inline-size: auto;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.ck-g-btn.active {
+  background: var(--ck-accent);
+  border-color: var(--ck-accent);
+  color: #fff;
+}
+.ck-graha-readout {
+  padding: 8px 9px;
+  border-radius: 9px;
+  background: rgba(127, 127, 127, 0.08);
+  border: 1px solid var(--ck-border);
+  font-size: 11.5px;
+}
+.ck-g-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 8px;
+}
+.ck-g-meta span {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--ck-ink-mute);
+}
+.ck-g-meta b { font-size: 11px; color: var(--ck-ink); }
+
+/* Floating Stage Camera & Layer Bar */
+.ck-stage-tools {
+  position: absolute;
+  left: 50%;
+  bottom: 132px;
+  transform: translateX(-50%);
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-inline-size: calc(100dvw - 600px);
+}
+.cockpit-shell.zen .ck-stage-tools { max-inline-size: calc(100dvw - 32px); }
+.ck-tool-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--ck-glass);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--ck-border);
+  box-shadow: var(--ck-shadow);
+}
+
+/* Floating Frosted-Glass Analysis Drawer */
+.ck-drawer {
+  position: absolute;
+  top: 72px;
+  bottom: 130px;
+  left: max(14px, env(safe-area-inset-left, 0px));
+  right: max(14px, env(safe-area-inset-right, 0px));
+  max-inline-size: 1340px;
+  margin-inline: auto;
+  z-index: 28;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: var(--ck-glass-strong);
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--ck-border-hi);
+  box-shadow: 0 24px 64px rgba(2, 6, 23, 0.52);
+  overflow: hidden;
+  user-select: text;
+}
+.ck-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--ck-border);
+  flex-shrink: 0;
+}
+.ck-drawer-title { font-size: 15.5px; font-weight: 800; color: var(--ck-ink); }
+.ck-drawer-sub { font-size: 12px; color: var(--ck-ink-mute); }
+.ck-drawer-body {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 18px 24px;
+  background: var(--bg-page);
+  color: var(--ink);
+  color-scheme: light;
+}
+
+/* Gamified Bottom Period & Time Warp Deck */
+.ck-deck {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  z-index: 30;
+  padding: 8px 12px 9px;
+  border-radius: 15px;
+  background: var(--ck-glass-strong);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--ck-border);
+  box-shadow: var(--ck-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.ck-period-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+.ck-period-mode {
+  display: inline-flex;
+  background: rgba(127, 127, 127, 0.12);
+  border: 1px solid var(--ck-border);
+  border-radius: 8px;
+  padding: 2px;
+  flex-shrink: 0;
+}
+.ck-pm-btn {
+  border: 0;
+  background: transparent;
+  color: var(--ck-ink-sec);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 8px;
+  min-block-size: 26px;
+  min-inline-size: auto;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ck-pm-btn.active {
+  background: var(--ck-accent);
+  color: #fff;
+}
+.ck-period-strip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: 1;
+  min-inline-size: 0;
+}
+.ck-period-strip::-webkit-scrollbar { display: none; }
+.ck-era-chip {
+  position: relative;
+  border: 1px solid var(--ck-border);
+  background: var(--ck-chip-bg);
+  color: var(--ck-ink);
+  font-family: inherit;
+  font-size: 11.5px;
+  padding: 4px 10px;
+  min-block-size: 28px;
+  min-inline-size: auto;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  overflow: hidden;
+  transition: border-color 140ms ease, transform 110ms ease, background-color 140ms ease;
+}
+.ck-era-chip:hover { border-color: var(--era-col, var(--ck-accent)); transform: translateY(-1px); }
+.ck-era-chip.active {
+  border-color: var(--era-col, var(--ck-accent));
+  background: var(--ck-accent-soft);
+  box-shadow: 0 0 0 1px var(--era-col, var(--ck-accent));
+}
+.ck-era-chip.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2.5px;
+  width: var(--era-pct, 100%);
+  background: var(--era-col, var(--ck-accent));
+}
+.ck-era-span {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--ck-ink-mute);
+}
+
+.ck-transport-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-inline-size: 0;
+}
+.ck-tr-readout {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.ck-age {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ck-accent);
+  min-inline-size: 56px;
+}
+.ck-input-date, .ck-select {
+  font-family: inherit;
+  font-size: 12px;
+  padding: 4px 7px;
+  min-block-size: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--ck-border);
+  background: var(--ck-chip-bg);
+  color: var(--ck-ink);
+}
+.ck-dasha-chip {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--ck-accent-soft);
+  color: var(--ck-accent);
+  white-space: nowrap;
+}
+.ck-scrubber-wrap {
+  position: relative;
+  flex: 1 1 180px;
+  min-inline-size: 120px;
+  display: flex;
+  align-items: center;
+}
+.ck-event-pins {
+  position: absolute;
+  left: 9px;
+  right: 9px;
+  top: 2px;
+  height: 6px;
+  pointer-events: none;
+}
+.ck-pin {
+  position: absolute;
+  top: 0;
+  width: 6px;
+  height: 6px;
+  transform: translateX(-50%) rotate(45deg);
+  border-radius: 1px;
+  opacity: 0.9;
+}
+.ck-range {
+  --slider-track-color: rgba(148, 163, 184, 0.28);
+  --slider-fill-color: var(--ck-accent);
+}
+.ck-tr-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* Tablet / iPad Portrait & Medium Laptop Adaptation (768px .. 1179px) */
+@media (max-width: 1179px) {
+  .ck-id-block .ck-sub { display: none; }
+  .ck-tab span { display: none; }
+  .ck-tab { padding: 5px 8px; }
+  .ck-wing { inline-size: 236px; top: 68px; bottom: 158px; }
+  .ck-stage-tools { bottom: 156px; max-inline-size: calc(100dvw - 496px); }
+  .ck-drawer { top: 68px; bottom: 158px; }
+  .ck-transport-row { flex-wrap: wrap; gap: 6px; }
+  .ck-tr-controls { flex-wrap: nowrap; overflow-x: auto; max-inline-size: 100%; scrollbar-width: none; }
+  .ck-tr-controls::-webkit-scrollbar { display: none; }
+}
+@media (max-width: 920px) {
+  /* iPad Portrait (768px..920px): crisp compact topbar & generous unobstructed center 3D stage */
+  .ck-topbar { padding: 6px 8px; gap: 5px; }
+  .ck-id-block { display: none; }
+  .ck-pill { padding: 4px 7px; font-size: 11px; }
+  .ck-wing { inline-size: 204px; bottom: 198px; }
+  .ck-stage-tools { max-inline-size: calc(100dvw - 24px); bottom: 154px; }
+}

@@ -803,6 +803,7 @@ export function activeDashaAtAge(dashas, age) {
   return {
     maha, mahaFrac, antar, antarFrac,
     pratyantarLord, pratyantarName: GRAHAS[pratyantarLord].sanskrit, pratyantarCode: GRAHAS[pratyantarLord].code, pratyantarFrac,
+    shortCode: `${maha.code} · ${antar.subCode} · ${GRAHAS[pratyantarLord].code}`,
   };
 }
 
