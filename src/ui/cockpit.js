@@ -4,8 +4,9 @@
 // glass drawers, and 1-click Today's Pulse + AI Deep Dive.
 
 import {BHAVA_DOMAINS, clamp, GRAHAS} from '../engine/ephemeris.js';
+import {createChronoOdometer} from './chrono-odometer.js';
 import {computeDailyVerdict} from './daily-modal.js';
-import {CHART_TABS, renderKundali} from './kundali.js';
+import {renderKundali} from './kundali.js';
 import {createOrrery3D} from './orrery-3d.js';
 import {getDimPalette, isDarkTheme, themeLabel} from './theme.js';
 import {createTimelineSeeker} from './timeline-seeker.js';
@@ -14,6 +15,14 @@ import {renderDashasView} from './view-dashas.js';
 import {renderObservatoryView} from './view-observatory.js';
 import {renderSpouseView} from './view-spouse.js';
 import {renderTimelineView} from './view-timeline.js';
+
+const COMPACT_CHART_TABS = [
+  {id: 'north', label: 'D-1'},
+  {id: 'south', label: 'South'},
+  {id: 'navamsha', label: 'D-9'},
+  {id: 'dashamsha', label: 'D-10'},
+  {id: 'transit', label: 'Now'},
+];
 
 const DIM_DEFS = [
   {key: 'artha', label: 'Artha · Career'},
@@ -163,29 +172,20 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
       <div id="ckDrawerBody" class="ck-drawer-body"></div>
     </section>
 
-    <footer class="ck-deck" aria-label="Segmented Multi-Frequency Timeline Seeker and Controls">
-      <!-- Row 1: Segmented Multi-Frequency Rectangle Seeker -->
+    <footer class="ck-deck" aria-label="Chronometer Odometer and Segmented Timeline Deck">
+      <!-- Row 1: Segmented Multi-Frequency Horizon Ribbon (hover-scroll or slide) -->
       <div id="ckSeekerHost" class="ck-seeker-host"></div>
 
-      <!-- Row 2: Live Readout + Transport + Quick Period Steps -->
+      <!-- Row 2: Mechanical Bike-Odometer Chronometer (DD | MM | YYYY | ERA | BHUKTI) + Transport -->
       <div class="ck-transport-row">
         <div class="ck-tr-readout">
-          <span id="ckAge" class="ck-age">36.6y</span>
-          <input id="ckDateInput" type="date" class="ck-input-date" aria-label="Jump to exact date"/>
-          <span id="ckDashaBadge" class="ck-dasha-chip">RA · SK · BU</span>
+          <span id="ckAge" class="ck-age" title="Hover and scroll to nudge age">36.6y</span>
+          <div id="ckOdoHost" class="ck-odo-host"></div>
         </div>
 
         <div class="ck-tr-controls">
           <button type="button" id="ckPlay" class="ck-pill ck-pill-accent" aria-pressed="false" title="Play / Pause Time Flow (Space)">▶ Play</button>
-          <select id="ckSpeed" class="ck-select" aria-label="Playback speed">
-            ${playSpeeds.map((s, idx) => `<option value="${idx}">${s.label}</option>`).join('')}
-          </select>
-          <button type="button" class="ck-pill ck-pill-xs" data-ck-step="-1" title="Back 1 Year">−1Y</button>
-          <button type="button" class="ck-pill ck-pill-xs" data-ck-step="${-1 / 12}" title="Back 1 Month">−1M</button>
-          <button type="button" class="ck-pill ck-pill-xs" data-ck-step="${-1 / 365.256}" title="Back 1 Day">−1D</button>
-          <button type="button" class="ck-pill ck-pill-xs" data-ck-step="${1 / 365.256}" title="Forward 1 Day">+1D</button>
-          <button type="button" class="ck-pill ck-pill-xs" data-ck-step="${1 / 12}" title="Forward 1 Month">+1M</button>
-          <button type="button" class="ck-pill ck-pill-xs" data-ck-step="1" title="Forward 1 Year">+1Y</button>
+          <button type="button" id="ckSpeedBtn" class="ck-pill ck-speed-pill" title="Click or scroll wheel to change playback speed">3 mo/s</button>
           <button type="button" id="ckBirthJump" class="ck-pill ck-pill-xs">Birth</button>
           <button type="button" id="ckTodayJump" class="ck-pill ck-pill-xs">Today</button>
         </div>
@@ -211,6 +211,11 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
       else actions.warpToAge(targetAge);
     },
     onFreqChange: (f) => actions.setSeekerFreq(f),
+  });
+
+  const odometer = createChronoOdometer($('#ckOdoHost'), {
+    onJumpAge: (a) => actions.setAgeDirect(a),
+    onJumpDate: (y, m, d) => actions.setDateDirect(y, m, d),
   });
 
   function findClosestEventIdx(events, age) {
@@ -327,8 +332,8 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
       `;
     }
 
-    // Right HUD Card 3: Mini Kundali & Selected Graha Inspector
-    $('#ckChartTabs').innerHTML = CHART_TABS.map(
+    // Right HUD Card 3: Crisp Single-Row Mini Kundali & Selected Graha Inspector
+    $('#ckChartTabs').innerHTML = COMPACT_CHART_TABS.map(
       (ct) => `<button type="button" class="ck-mini-tab ${chartMode === ct.id ? 'active' : ''}" data-ck-cm="${ct.id}">${ct.label}</button>`,
     ).join('');
     renderKundali($('#ckKundaliSvg'), natal, transit, chartMode, tracked, 360, 250);
@@ -358,17 +363,16 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
       b.setAttribute('aria-pressed', String(Boolean(wheelOpts[b.dataset.lopt])));
     });
 
-    // Update Segmented Rectangle Seeker
+    // Update Segmented Rectangle Seeker & Mechanical Odometer
     seeker.update(appState, seekerFreq);
+    odometer.update(appState);
 
     $('#ckAge').textContent = `${age.toFixed(1)}y`;
-    $('#ckDateInput').value = astro.cal.dateStr;
-    $('#ckDashaBadge').textContent = activeDasha.shortCode;
 
     const playBtn = $('#ckPlay');
     playBtn.textContent = playing ? '⏸ Pause' : '▶ Play';
     playBtn.setAttribute('aria-pressed', String(playing));
-    $('#ckSpeed').value = String(playSpeedIdx);
+    $('#ckSpeedBtn').textContent = playSpeeds[playSpeedIdx]?.label || '3 mo/s';
 
     renderDrawerContent(appState, false);
   }
@@ -448,13 +452,25 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     if (next) actions.warpToAge(next.age);
   });
 
-  $('#ckDateInput').addEventListener('change', (e) => {
-    if (!e.target.value) return;
-    const [y, m, d] = e.target.value.split('-').map(Number);
-    actions.setDate(y, m, d);
-  });
+  // Hover-wheel nudge on Age badge
+  $('#ckAge').addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      actions.stepAge(e.deltaY > 0 ? 0.5 : -0.5);
+    },
+    {passive: false},
+  );
   $('#ckPlay').addEventListener('click', () => actions.togglePlay());
-  $('#ckSpeed').addEventListener('change', (e) => actions.setPlaySpeed(Number(e.target.value)));
+  $('#ckSpeedBtn').addEventListener('click', () => actions.cyclePlaySpeed(1));
+  $('#ckSpeedBtn').addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      actions.cyclePlaySpeed(e.deltaY > 0 ? 1 : -1);
+    },
+    {passive: false},
+  );
   $('#ckBirthJump').addEventListener('click', () => actions.warpToAge(0));
   $('#ckTodayJump').addEventListener('click', () => actions.jumpToday(true));
 

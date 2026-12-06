@@ -239,6 +239,23 @@ export function createTimelineSeeker(container, {onSeek, onFreqChange}) {
     if (!moved) onSeek(ageFromClientX(e.clientX), false);
   });
 
+  // Hover + Mouse Wheel directly scrubs timeline at the active frequency band
+  let wheelAcc = 0;
+  track.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      wheelAcc += e.deltaY;
+      if (Math.abs(wheelAcc) < 20) return;
+      const dir = wheelAcc > 0 ? 1 : -1;
+      wheelAcc = 0;
+      const curr = Number(track.getAttribute('aria-valuenow')) || 0;
+      const step = freq === 'month' ? 1 / 365.256 : freq === 'year' ? 7 / 365.256 : freq === 'era' ? 1 / 12 : 1;
+      onSeek(clamp(curr + dir * step, 0, 100), true);
+    },
+    {passive: false},
+  );
+
   track.addEventListener('keydown', (e) => {
     const step = freq === 'month' ? 1 / 365.256 : freq === 'year' ? 7 / 365.256 : freq === 'era' ? 1 / 12 : 1;
     if (e.key === 'ArrowLeft') {

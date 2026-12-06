@@ -54,12 +54,10 @@ export function renderCalendarView(container, appState, actions) {
             <div class="card-subtitle">Green = Auspicious Tarabala for ${profile.birth.name} (${goodDays} days) · Coral = Caution / Chandrashtama (${cautionDays} days) · ★ = Planet Ingress</div>
           </div>
           <div class="row" style="gap:5px">
-            <button type="button" class="btn btn-sm" data-cal-shift="-1">◀ Prev</button>
-            <select id="calMonthSel" class="input" aria-label="Choose Month" style="width:auto;font-size:12.5px;padding:4px 8px">
-              ${MONTHS_FULL.map((m, idx) => `<option value="${idx + 1}" ${idx + 1 === month ? 'selected' : ''}>${m}</option>`).join('')}
-            </select>
-            <input id="calYearIn" class="input" type="number" min="${profile.birth.year}" max="${profile.birth.year + 100}" value="${year}" aria-label="Choose Year" style="width:82px;font-size:12.5px;padding:4px 8px"/>
-            <button type="button" class="btn btn-sm" data-cal-shift="1">Next ▶</button>
+            <button type="button" class="btn btn-sm" data-cal-shift="-1" aria-label="Previous month">◀</button>
+            <div class="cal-roll-pill" id="calRollMonth" title="Scroll to switch months">${MONTHS_FULL[month - 1]}</div>
+            <div class="cal-roll-pill" id="calRollYear" title="Scroll to switch years">${year}</div>
+            <button type="button" class="btn btn-sm" data-cal-shift="1" aria-label="Next month">▶</button>
           </div>
         </div>
 
@@ -135,18 +133,23 @@ export function renderCalendarView(container, appState, actions) {
     </div>
   `;
 
+  const shiftMonth = (delta) => {
+    let nm = month + delta;
+    let ny = year;
+    while (nm < 1) { nm += 12; ny -= 1; }
+    while (nm > 12) { nm -= 12; ny += 1; }
+    actions.setDateDirect(ny, nm, 1);
+  };
   container.addEventListener('click', (e) => {
     const ageAttr = e.target.closest('[data-cal-age]')?.dataset.calAge;
     if (ageAttr !== undefined) { actions.setAge(Number(ageAttr)); return; }
     const sh = e.target.closest('[data-cal-shift]')?.dataset.calShift;
-    if (sh) {
-      let nm = month + Number(sh);
-      let ny = year;
-      if (nm < 1) { nm = 12; ny -= 1; }
-      if (nm > 12) { nm = 1; ny += 1; }
-      actions.setDate(ny, nm, 1);
-    }
+    if (sh) shiftMonth(Number(sh));
   });
-  container.querySelector('#calMonthSel').addEventListener('change', (e) => actions.setDate(year, Number(e.target.value), 1));
-  container.querySelector('#calYearIn').addEventListener('change', (e) => actions.setDate(Number(e.target.value), month, 1));
+  const mPill = container.querySelector('#calRollMonth');
+  const yPill = container.querySelector('#calRollYear');
+  mPill.addEventListener('click', () => shiftMonth(1));
+  mPill.addEventListener('wheel', (e) => { e.preventDefault(); shiftMonth(e.deltaY > 0 ? 1 : -1); }, {passive: false});
+  yPill.addEventListener('click', () => actions.setDateDirect(year + 1, month, 1));
+  yPill.addEventListener('wheel', (e) => { e.preventDefault(); actions.setDateDirect(year + (e.deltaY > 0 ? 1 : -1), month, 1); }, {passive: false});
 }

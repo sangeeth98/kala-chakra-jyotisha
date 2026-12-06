@@ -15,6 +15,7 @@ import {
   toJulianDay,
 } from './engine/ephemeris.js';
 import {createBirthModal} from './ui/birth-modal.js';
+import {createChronoOdometer} from './ui/chrono-odometer.js';
 import {createCockpit} from './ui/cockpit.js';
 import {computeDailyVerdict, createDailyModal} from './ui/daily-modal.js';
 import {createHelpModal} from './ui/help-modal.js';
@@ -202,27 +203,18 @@ function bootApp() {
       </nav>
     </header>
 
-    <section class="time-ribbon" aria-label="Segmented Timeline Seeker and Controls">
+    <section class="time-ribbon" aria-label="Chronometer Odometer and Segmented Timeline">
       <div class="time-ribbon-inner">
         <div id="readerSeekerHost" class="reader-seeker-host"></div>
 
         <div class="reader-tr-bar">
           <div class="time-readout">
-            <span id="trAge" class="time-age">36.5y</span>
-            <input id="trDateInput" type="date" class="input" aria-label="Jump to exact date" style="width:auto;font-size:12.5px;padding:3px 7px"/>
-            <span id="trDashaPill" class="time-dasha-pill">RA · SK · SA</span>
+            <span id="trAge" class="time-age" title="Hover and scroll to nudge age">36.5y</span>
+            <div id="readerOdoHost" class="reader-odo-host"></div>
           </div>
           <div class="time-controls">
             <button type="button" id="trPlay" class="btn btn-sm btn-primary" aria-pressed="false" title="Play / Pause Time Flow (Space)">▶ Play</button>
-            <select id="trSpeed" class="input" aria-label="Playback flow speed" style="width:auto;font-size:11.5px;padding:3px 6px">
-              ${PLAY_SPEEDS.map((s, idx) => `<option value="${idx}" ${idx === playSpeedIdx ? 'selected' : ''}>${s.label}</option>`).join('')}
-            </select>
-            <button type="button" class="btn btn-sm" data-step="-1" title="Back 1 Year">−1Y</button>
-            <button type="button" class="btn btn-sm" data-step="${-1 / 12}" title="Back 1 Month">−1M</button>
-            <button type="button" class="btn btn-sm" data-step="${-1 / 365.256}" title="Back 1 Day">−1D</button>
-            <button type="button" class="btn btn-sm" data-step="${1 / 365.256}" title="Forward 1 Day">+1D</button>
-            <button type="button" class="btn btn-sm" data-step="${1 / 12}" title="Forward 1 Month">+1M</button>
-            <button type="button" class="btn btn-sm" data-step="1" title="Forward 1 Year">+1Y</button>
+            <button type="button" id="trSpeedBtn" class="btn btn-sm" title="Click or scroll to change playback speed">3 mo/s</button>
             <button type="button" id="trNatal" class="btn btn-sm btn-subtle">Birth</button>
             <button type="button" id="trToday" class="btn btn-sm btn-subtle">Today</button>
           </div>
@@ -246,8 +238,6 @@ function bootApp() {
   const $ = (s) => readerEl.querySelector(s);
   const viewHost = $('#viewHost');
   const trAge = $('#trAge');
-  const trDateInput = $('#trDateInput');
-  const trDashaPill = $('#trDashaPill');
 
   function persist() {
     saveState({
@@ -303,8 +293,13 @@ function bootApp() {
     onFreqChange: (f) => actions.setSeekerFreq(f),
   });
 
+  const readerOdometer = createChronoOdometer($('#readerOdoHost'), {
+    compact: true,
+    onJumpAge: (a) => actions.setAgeDirect(a),
+    onJumpDate: (y, m, d) => actions.setDateDirect(y, m, d),
+  });
+
   function renderReaderChrome(appState) {
-    const {astro} = appState;
     $('#topProfileSub').innerHTML = `
       <b>${profile.birth.name}</b>
       <span>· ${profile.natal.lagna.rashiName} Lagna · ${profile.natal.grahas[1].rashiName} Rashi</span>
@@ -317,14 +312,14 @@ function bootApp() {
     $('#btnThemeReader').textContent = themeLabel();
 
     readerSeeker.update(appState, seekerFreq);
+    readerOdometer.update(appState);
 
     trAge.textContent = `${age.toFixed(1)}y`;
-    trDateInput.value = astro.cal.dateStr;
-    trDashaPill.textContent = astro.activeDasha.shortCode;
 
     const playBtn = $('#trPlay');
     playBtn.textContent = playing ? '⏸ Pause' : '▶ Play';
     playBtn.setAttribute('aria-pressed', String(playing));
+    $('#trSpeedBtn').textContent = PLAY_SPEEDS[playSpeedIdx]?.label || '3 mo/s';
 
     readerEl.querySelectorAll('[data-nav]').forEach((btn) => {
       btn.setAttribute('aria-selected', String(btn.dataset.nav === activeTab));
@@ -418,6 +413,13 @@ function bootApp() {
       const target = clamp((jd - profile.birth.jd) / SIDEREAL_YEAR, 0, 100);
       warpToAge(target);
     },
+    setDateDirect(y, m, d) {
+      stopPlayback();
+      cancelWarp();
+      const jd = toJulianDay(y, m, d, 12 - (birth.tz || 5.5));
+      age = clamp((jd - profile.birth.jd) / SIDEREAL_YEAR, 0, 100);
+      renderAll();
+    },
     jumpToday(animate = false) {
       const target = computeTodayAge();
       if (animate) warpToAge(target);
@@ -434,9 +436,9 @@ function bootApp() {
       }
       renderAll();
     },
-    setPlaySpeed(idx) {
-      playSpeedIdx = idx;
-      if ($('#trSpeed')) $('#trSpeed').value = String(idx);
+    cyclePlaySpeed(dir = 1) {
+      playSpeedIdx = (playSpeedIdx + dir + PLAY_SPEEDS.length) % PLAY_SPEEDS.length;
+      renderAll();
     },
     setTracked(gid) {
       tracked = gid;
@@ -633,13 +635,24 @@ function bootApp() {
   $('#btnThemeReader').addEventListener('click', () => actions.cycleTheme());
   $('#btnHelpOpen').addEventListener('click', () => actions.openHelpModal());
 
-  trDateInput.addEventListener('change', () => {
-    if (!trDateInput.value) return;
-    const [y, m, d] = trDateInput.value.split('-').map(Number);
-    actions.setDate(y, m, d);
-  });
+  trAge.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      actions.stepAge(e.deltaY > 0 ? 0.5 : -0.5);
+    },
+    {passive: false},
+  );
   $('#trPlay').addEventListener('click', () => actions.togglePlay());
-  $('#trSpeed').addEventListener('change', (e) => actions.setPlaySpeed(Number(e.target.value)));
+  $('#trSpeedBtn').addEventListener('click', () => actions.cyclePlaySpeed(1));
+  $('#trSpeedBtn').addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      actions.cyclePlaySpeed(e.deltaY > 0 ? 1 : -1);
+    },
+    {passive: false},
+  );
   $('#trNatal').addEventListener('click', () => actions.setAgeDirect(0));
   $('#trToday').addEventListener('click', () => actions.jumpToday(false));
 

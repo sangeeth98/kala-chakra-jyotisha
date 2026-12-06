@@ -1252,21 +1252,31 @@ details.astro-details summary { cursor: pointer; font-size: 12.5px; font-weight:
 .ck-quest-actions { display: flex; gap: 4px; flex-wrap: wrap; }
 .ck-quest-actions .ck-pill { flex: 1 1 auto; }
 
-.ck-mini-tabs { display: flex; flex-wrap: wrap; gap: 3px; }
-.ck-mini-tab {
+.ck-mini-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
   border: 1px solid var(--border);
-  background: var(--ck-chip-bg);
-  color: var(--ink-sec);
+}
+.ck-mini-tab {
+  border: 0;
+  background: transparent;
+  color: var(--ink-mute);
   font-family: inherit;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 700;
-  padding: 3px 6px;
-  min-block-size: 24px;
+  padding: 4px 2px;
+  min-block-size: 25px;
   min-inline-size: auto;
   border-radius: 6px;
   cursor: pointer;
+  text-align: center;
 }
-.ck-mini-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.ck-mini-tab:hover { color: var(--ink); }
+.ck-mini-tab.active { background: var(--accent); color: #fff; }
 .ck-kundali-box {
   border-radius: 9px;
   overflow: hidden;
@@ -1327,7 +1337,23 @@ details.astro-details summary { cursor: pointer; font-size: 12.5px; font-weight:
   background: var(--ck-glass);
   backdrop-filter: blur(12px);
   border: 1px solid var(--border);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-sm);
+}
+.ck-stage-tools .ck-pill {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink-mute);
+}
+.ck-stage-tools .ck-pill:hover {
+  background: var(--ck-chip-hover);
+  color: var(--ink);
+}
+.ck-stage-tools .ck-pill.active,
+.ck-stage-tools .ck-pill[aria-pressed="true"] {
+  background: var(--ck-chip-bg);
+  border-color: var(--border-strong);
+  color: var(--ink);
+  font-weight: 700;
 }
 
 /* Unified Dark/Light Frosted Glass Drawer (NO more white sheet inside Dark Mode!) */
@@ -1445,4 +1471,174 @@ details.astro-details summary { cursor: pointer; font-size: 12.5px; font-weight:
   .ck-pill { padding: 4px 7px; font-size: 11px; }
   .ck-wing { inline-size: 204px; bottom: 200px; }
   .ck-stage-tools { max-inline-size: calc(100dvw - 24px); bottom: 158px; }
+}
+
+/* ============================================================================
+   MECHANICAL ODOMETER CHRONOMETER DRUM & GRADIENT-FADED VERTICAL TAPE
+   ============================================================================ */
+.ck-deck, .time-ribbon { overflow: visible; }
+.ck-odo-host, .reader-odo-host { display: inline-flex; align-items: center; }
+.ck-age, .time-age { cursor: ns-resize; }
+.ck-speed-pill { font-family: 'JetBrains Mono', monospace; min-inline-size: 64px; cursor: ns-resize; }
+
+.odo-shell { display: inline-flex; position: relative; }
+.odo-box {
+  display: inline-flex;
+  align-items: stretch;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.10);
+  overflow: visible;
+}
+.odo-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 10px 4px;
+  min-block-size: 36px;
+  border-inline-end: 1px solid var(--border);
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  transition: background-color 140ms ease;
+}
+.odo-col:first-child { border-radius: 8px 0 0 8px; }
+.odo-col:last-child { border-inline-end: 0; border-radius: 0 8px 8px 0; }
+.odo-col:hover, .odo-col.is-rolling {
+  background: var(--accent-soft);
+}
+.odo-col-sm { min-inline-size: 46px; }
+.odo-col-md { min-inline-size: 62px; }
+.odo-col-lg { min-inline-size: 82px; }
+.odo-compact .odo-col { padding: 3px 7px; min-block-size: 36px; }
+.odo-compact .odo-col-sm { min-inline-size: 38px; }
+.odo-compact .odo-col-md { min-inline-size: 52px; }
+.odo-compact .odo-col-lg { min-inline-size: 68px; }
+
+.odo-k {
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: var(--ink-mute);
+  line-height: 1;
+  margin-bottom: 2px;
+}
+.odo-v {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+/* Floating Vertical Mechanical Drum Tape with Top & Bottom Gradient Transparency */
+.odo-tape {
+  position: absolute;
+  left: -14px;
+  right: -14px;
+  bottom: calc(100% + 8px);
+  min-inline-size: 86px;
+  block-size: 212px;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 6px 4px;
+  border-radius: 12px;
+  background: var(--ck-glass-strong);
+  backdrop-filter: blur(18px);
+  border-inline: 1px solid var(--border-strong);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.42);
+  pointer-events: none;
+  opacity: 0;
+  transform: scaleY(0.84);
+  transform-origin: center bottom;
+  transition: opacity 150ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.40) 15%,
+    #000 36%,
+    #000 64%,
+    rgba(0, 0, 0, 0.40) 85%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.40) 15%,
+    #000 36%,
+    #000 64%,
+    rgba(0, 0, 0, 0.40) 85%,
+    transparent 100%
+  );
+}
+.time-ribbon .odo-tape {
+  bottom: auto;
+  top: calc(100% + 8px);
+  transform-origin: center top;
+}
+.odo-col.is-rolling .odo-tape {
+  opacity: 1;
+  transform: scaleY(1);
+}
+.odo-tape-row {
+  block-size: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-sec);
+  white-space: nowrap;
+}
+.odo-tape-row[data-dim="1"] { opacity: 0.78; transform: scale(0.95); }
+.odo-tape-row[data-dim="2"] { opacity: 0.52; transform: scale(0.89); }
+.odo-tape-row[data-dim="3"] { opacity: 0.28; transform: scale(0.82); }
+.odo-tape-row.active {
+  block-size: 32px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-block: 1px solid var(--accent);
+  opacity: 1;
+  transform: scale(1);
+}
+.odo-tape-row.empty { visibility: hidden; }
+.odo-tape-sub {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--ink-mute);
+}
+
+/* Modern Hover-Scroll Calendar Month/Year Pills */
+.cal-roll-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 30px;
+  padding: 4px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: ns-resize;
+  user-select: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.cal-roll-pill:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
