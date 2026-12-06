@@ -1,24 +1,25 @@
 // Kala-Chakra Jyotisha Observatory — Responsive Dual-Mode Application Controller
-// - Large screens (Laptop & iPad >= 768px): Defaults to the Full-Viewport Gamified 3D Cockpit
-//   with interactive 3D Kala-Chakra Orrery, floating expandable HUD wings, 1-click Period & Era
-//   Warp Deck, and frosted-glass analysis overlays (with 1-click toggle to Reader mode).
-// - Mobile phones (< 768px): Automatically uses the streamlined, touch-first Reader layout.
+// - Browser-cached birth profile, milestones, settings & daily pulse dismissal (localStorage)
+// - Device-default Light/Dark theme synced across every surface, drawer, modal & SVG chart
+// - Laptop & iPad (>= 768px): Gamified 3D Observatory Cockpit with 360° Orrery & Segmented Seeker
+// - Mobile phones (< 768px): Streamlined touch-first layout with Segmented Seeker & bottom tabs
 
 import {
   buildNatalProfile,
   clamp,
   DEFAULT_SETTINGS,
-  fromJulianDay,
   parseBirthToJD,
   PRESETS,
-  RASHIS,
   SIDEREAL_YEAR,
   stateAtAge,
   toJulianDay,
 } from './engine/ephemeris.js';
 import {createBirthModal} from './ui/birth-modal.js';
 import {createCockpit} from './ui/cockpit.js';
+import {computeDailyVerdict, createDailyModal} from './ui/daily-modal.js';
 import {createHelpModal} from './ui/help-modal.js';
+import {applyThemePreference, cycleThemePreference, getThemePreference, onThemeChange, themeLabel} from './ui/theme.js';
+import {createTimelineSeeker} from './ui/timeline-seeker.js';
 import {renderCalendarView} from './ui/view-calendar.js';
 import {renderDashasView} from './ui/view-dashas.js';
 import {renderObservatoryView} from './ui/view-observatory.js';
@@ -26,6 +27,7 @@ import {renderSpouseView} from './ui/view-spouse.js';
 import {renderTimelineView} from './ui/view-timeline.js';
 
 const STORAGE_KEY = 'kalachakra_v2_state';
+const DAILY_SEEN_KEY = 'kalachakra_daily_seen_date';
 
 const PLAY_SPEEDS = [
   {rate: 7 / 365.256, label: '1 wk/s'},
@@ -66,13 +68,22 @@ function saveState(payload) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   } catch {
-    // Ignore storage quota errors in private browsing
+    // Ignore private browsing quota errors
   }
 }
 
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 function bootApp() {
+  // Respect Device/System theme by default (or stored user override)
+  applyThemePreference(getThemePreference());
+
   const saved = loadSaved();
   let birth = saved.birth || {...PRESETS[0]};
+  let isCustomProfile = Boolean(saved.isCustomProfile || saved.birth);
   let spouseBirth = saved.spouseBirth || null;
   let settings = {
     ...DEFAULT_SETTINGS,
@@ -84,14 +95,15 @@ function bootApp() {
   function rebuildProfile() {
     const base = buildNatalProfile(birth, [], settings);
     const mappedCustom = customEvents.map((ce) => {
-      const jd = parseBirthToJD(ce.date, '12:00', birth.tz || 5.5);
+      const dateStr = ce.date || ce.dateStr || '2024-01-01';
+      const jd = parseBirthToJD(dateStr, '12:00', birth.tz || 5.5);
       const evAge = clamp((jd - base.birth.jd) / SIDEREAL_YEAR, 0, 100);
       const st = stateAtAge(base, evAge);
       return {
-        id: ce.id,
+        id: ce.id || `ev-custom-${dateStr}`,
         age: evAge,
-        year: Number(ce.date.slice(0, 4)),
-        dateStr: ce.date,
+        year: Number(dateStr.slice(0, 4)),
+        dateStr,
         windowLabel: st.cal.displayDate,
         category: ce.category || 'PERSONAL',
         intensity: 'MAJOR',
@@ -99,14 +111,14 @@ function bootApp() {
         title: ce.title,
         summary: ce.note || `Personal milestone logged on ${st.cal.displayDate} during ${st.activeDasha.maha.name}–${st.activeDasha.antar.subName} Dasha.`,
         triggerProof: [
-          `Active Dasha on this date: ${st.activeDasha.maha.name} Mahadasha → ${st.activeDasha.antar.subName} Antardasha → ${st.activeDasha.pratyantarName} Pratyantardasha.`,
-          `Live Transit Guru in House ${st.transit.grahas[4].house} (${st.transit.grahas[4].rashiName}) & Transit Shani in House ${st.transit.grahas[6].house} (${st.transit.grahas[6].rashiName}).`,
-          `Composite Life-Flow Index on this milestone: ${st.lifeScores.composite}/100 (Artha ${st.lifeScores.artha}, Dharma ${st.lifeScores.dharma}, Kama ${st.lifeScores.kama}).`,
+          `Active Dasha: ${st.activeDasha.maha.name} -> ${st.activeDasha.antar.subName} -> ${st.activeDasha.pratyantarName}.`,
+          `Transits: Guru in H${st.transit.grahas[4].house} (${st.transit.grahas[4].rashiName}), Shani in H${st.transit.grahas[6].house} (${st.transit.grahas[6].rashiName}).`,
+          `Composite Flow: ${st.lifeScores.composite}/100 (Career ${st.lifeScores.artha}, Purpose ${st.lifeScores.dharma}, Love ${st.lifeScores.kama}).`,
         ],
         detailedNarrative: ce.note
-          ? `Your personal log: “${ce.note}”. Comparing your real-world experience against ${st.activeDasha.maha.name}–${st.activeDasha.antar.subName} Dasha helps calibrate how strongly your chart responds to each planet.`
-          : `Logged to verify how your chart’s ${st.activeDasha.maha.name}–${st.activeDasha.antar.subName} period manifested in lived reality.`,
-        guidance: 'Use "Inspect Sky Here" to examine exact house transits and Tarabala on this exact day.',
+          ? `Personal note: “${ce.note}” (logged during ${st.activeDasha.maha.name}–${st.activeDasha.antar.subName} Dasha).`
+          : `Personal milestone logged during ${st.activeDasha.maha.name}–${st.activeDasha.antar.subName} Dasha.`,
+        guidance: 'Use Inspect Sky to review exact house transits and Tarabala on this date.',
         dashaPlanet: st.activeDasha.maha.lord,
       };
     });
@@ -117,23 +129,25 @@ function bootApp() {
   let profile = rebuildProfile();
   let spouseProfile = spouseBirth ? buildNatalProfile(spouseBirth, [], settings) : null;
 
-  const today = new Date();
   const computeTodayAge = () => {
-    const todayJD = toJulianDay(today.getFullYear(), today.getMonth() + 1, today.getDate(), 12 - (birth.tz || 5.5));
+    const now = new Date();
+    const todayJD = toJulianDay(now.getFullYear(), now.getMonth() + 1, now.getDate(), 12 - (birth.tz || 5.5));
     return clamp((todayJD - profile.birth.jd) / SIDEREAL_YEAR, 0, 100);
   };
   let age = computeTodayAge();
+  let cachedTodayAstro = stateAtAge(profile, computeTodayAge());
 
   const mqLarge = window.matchMedia('(min-width: 768px)');
-  let preferredDesktopLayout = saved.preferredDesktopLayout || 'cockpit'; // 'cockpit' | 'reader'
-  let cockpitTheme = saved.cockpitTheme || 'cosmos'; // 'cosmos' | 'studio'
+  let preferredDesktopLayout = saved.preferredDesktopLayout || 'cockpit';
+  let seekerFreq = saved.seekerFreq || 'life';
 
   let activeTab = saved.activeTab || 'observatory';
   let tracked = 4; // Guru
   let chartMode = 'north';
   let spouseChartMode = 'north';
   let timelineScale = 'life';
-  let activeDims = {artha: true, dharma: true, kama: true, moksha: true, vitality: false};
+  // Default to 3 maximally separated high-contrast hues (Gold Career, Rose Love, Cyan Peace)
+  let activeDims = {artha: true, dharma: false, kama: true, moksha: true, vitality: false};
   let evCategory = 'ALL';
   let evSearch = '';
   let selectedMahaIdx = null;
@@ -148,11 +162,9 @@ function bootApp() {
   };
 
   let playing = false;
-  let playSpeedIdx = 2; // 3 mo/s default
+  let playSpeedIdx = 2;
   let rafId = null;
   let lastTs = 0;
-
-  // Smooth animated era / turning-point warp state
   let warpAnim = null;
 
   const isCockpitActive = () => mqLarge.matches && preferredDesktopLayout === 'cockpit';
@@ -160,7 +172,7 @@ function bootApp() {
   const root = document.getElementById('app');
   root.innerHTML = '';
 
-  // 1. Reader / Mobile Shell (Active automatically on phones < 768px, or on desktop when Reader mode is chosen)
+  // 1. Mobile & Reader Shell
   const readerEl = document.createElement('div');
   readerEl.className = 'app-shell';
   readerEl.innerHTML = `
@@ -169,14 +181,16 @@ function bootApp() {
         <div class="brand">
           <span class="brand-mark" aria-hidden="true">${BRAND_WHEEL_SVG}</span>
           <div style="min-inline-size:0">
-            <div class="brand-title">Kala-Chakra · Jyotisha Observatory</div>
+            <div class="brand-title">Kala-Chakra · Jyotisha</div>
             <div id="topProfileSub" class="brand-sub"></div>
           </div>
         </div>
         <div class="topbar-actions">
-          <button type="button" id="btnEnterCockpit" class="btn btn-sm btn-cockpit-switch">✦ 3D Cockpit</button>
-          <button type="button" id="btnBirthEdit" class="btn btn-primary btn-sm">✎ Birth Profile &amp; Map</button>
-          <button type="button" id="btnHelpOpen" class="btn btn-sm" title="Vedic Astrology Guide &amp; Terms (Key ?)">? Guide &amp; Terms</button>
+          <button type="button" id="btnDailyOpen" class="btn btn-sm daily-pill-btn">Today</button>
+          <button type="button" id="btnEnterCockpit" class="btn btn-sm btn-cockpit-switch">3D Cockpit</button>
+          <button type="button" id="btnBirthEdit" class="btn btn-primary btn-sm">Birth &amp; Map</button>
+          <button type="button" id="btnThemeReader" class="btn btn-sm" title="Switch Theme: Auto (Device) / Dark / Light">Auto</button>
+          <button type="button" id="btnHelpOpen" class="btn btn-sm" title="Glossary &amp; Terms (Key ?)">? Guide</button>
         </div>
       </div>
       <nav class="nav-tabs" role="tablist" aria-label="Observatory Views">
@@ -188,31 +202,30 @@ function bootApp() {
       </nav>
     </header>
 
-    <section class="time-ribbon" aria-label="Global Time Navigation Ribbon">
+    <section class="time-ribbon" aria-label="Segmented Timeline Seeker and Controls">
       <div class="time-ribbon-inner">
-        <div class="time-readout">
-          <span id="trAge" class="time-age">36.5y</span>
-          <input id="trDateInput" type="date" class="input" aria-label="Jump to exact date" style="width:auto;font-size:12.5px;padding:3px 7px"/>
-          <span id="trDashaPill" class="time-dasha-pill">RA · SK · SA</span>
-        </div>
+        <div id="readerSeekerHost" class="reader-seeker-host"></div>
 
-        <div class="time-slider-wrap">
-          <input id="trSlider" type="range" class="astro-range" min="0" max="100" step="0.02" value="36.5" aria-label="Scrub life age from 0 to 100 years"/>
-        </div>
-
-        <div class="time-controls">
-          <button type="button" id="trPlay" class="btn btn-sm btn-primary" aria-pressed="false" title="Play / Pause Time Flow (Space)">▶ Play</button>
-          <select id="trSpeed" class="input" aria-label="Playback flow speed" style="width:auto;font-size:11.5px;padding:3px 6px">
-            ${PLAY_SPEEDS.map((s, idx) => `<option value="${idx}" ${idx === playSpeedIdx ? 'selected' : ''}>${s.label}</option>`).join('')}
-          </select>
-          <button type="button" class="btn btn-sm" data-step="-1" title="Back 1 Year">−1Y</button>
-          <button type="button" class="btn btn-sm" data-step="${-1 / 12}" title="Back 1 Month">−1M</button>
-          <button type="button" class="btn btn-sm" data-step="${-1 / 365.256}" title="Back 1 Day">−1D</button>
-          <button type="button" class="btn btn-sm" data-step="${1 / 365.256}" title="Forward 1 Day">+1D</button>
-          <button type="button" class="btn btn-sm" data-step="${1 / 12}" title="Forward 1 Month">+1M</button>
-          <button type="button" class="btn btn-sm" data-step="1" title="Forward 1 Year">+1Y</button>
-          <button type="button" id="trNatal" class="btn btn-sm btn-subtle" title="Jump to Birth Moment">Birth</button>
-          <button type="button" id="trToday" class="btn btn-sm btn-subtle" title="Jump to Today">Today</button>
+        <div class="reader-tr-bar">
+          <div class="time-readout">
+            <span id="trAge" class="time-age">36.5y</span>
+            <input id="trDateInput" type="date" class="input" aria-label="Jump to exact date" style="width:auto;font-size:12.5px;padding:3px 7px"/>
+            <span id="trDashaPill" class="time-dasha-pill">RA · SK · SA</span>
+          </div>
+          <div class="time-controls">
+            <button type="button" id="trPlay" class="btn btn-sm btn-primary" aria-pressed="false" title="Play / Pause Time Flow (Space)">▶ Play</button>
+            <select id="trSpeed" class="input" aria-label="Playback flow speed" style="width:auto;font-size:11.5px;padding:3px 6px">
+              ${PLAY_SPEEDS.map((s, idx) => `<option value="${idx}" ${idx === playSpeedIdx ? 'selected' : ''}>${s.label}</option>`).join('')}
+            </select>
+            <button type="button" class="btn btn-sm" data-step="-1" title="Back 1 Year">−1Y</button>
+            <button type="button" class="btn btn-sm" data-step="${-1 / 12}" title="Back 1 Month">−1M</button>
+            <button type="button" class="btn btn-sm" data-step="${-1 / 365.256}" title="Back 1 Day">−1D</button>
+            <button type="button" class="btn btn-sm" data-step="${1 / 365.256}" title="Forward 1 Day">+1D</button>
+            <button type="button" class="btn btn-sm" data-step="${1 / 12}" title="Forward 1 Month">+1M</button>
+            <button type="button" class="btn btn-sm" data-step="1" title="Forward 1 Year">+1Y</button>
+            <button type="button" id="trNatal" class="btn btn-sm btn-subtle">Birth</button>
+            <button type="button" id="trToday" class="btn btn-sm btn-subtle">Today</button>
+          </div>
         </div>
       </div>
     </section>
@@ -235,17 +248,17 @@ function bootApp() {
   const trAge = $('#trAge');
   const trDateInput = $('#trDateInput');
   const trDashaPill = $('#trDashaPill');
-  const trSlider = $('#trSlider');
 
   function persist() {
     saveState({
       birth,
+      isCustomProfile,
       spouseBirth,
       settings,
       customEvents,
       activeTab,
       preferredDesktopLayout,
-      cockpitTheme,
+      seekerFreq,
     });
   }
 
@@ -262,13 +275,6 @@ function bootApp() {
       cancelAnimationFrame(rafId);
       rafId = null;
     }
-  }
-
-  function syncThemeScheme() {
-    const dark = isCockpitActive() && cockpitTheme === 'cosmos';
-    document.documentElement.dataset.theme = dark ? 'cosmos' : 'light';
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', dark ? '#0c1018' : '#f3f0e8');
   }
 
   function buildAppState() {
@@ -292,17 +298,29 @@ function bootApp() {
     };
   }
 
-  function renderReaderChrome(astro) {
+  const readerSeeker = createTimelineSeeker($('#readerSeekerHost'), {
+    onSeek: (targetAge) => actions.setAgeDirect(targetAge),
+    onFreqChange: (f) => actions.setSeekerFreq(f),
+  });
+
+  function renderReaderChrome(appState) {
+    const {astro} = appState;
     $('#topProfileSub').innerHTML = `
       <b>${profile.birth.name}</b>
       <span>· ${profile.natal.lagna.rashiName} Lagna · ${profile.natal.grahas[1].rashiName} Rashi</span>
       <span>· ${profile.birth.placeName}</span>
     `;
+    const verdict = computeDailyVerdict(cachedTodayAstro);
+    const dBtn = $('#btnDailyOpen');
+    dBtn.textContent = verdict.shortBadge;
+    dBtn.dataset.tone = verdict.tone;
+    $('#btnThemeReader').textContent = themeLabel();
+
+    readerSeeker.update(appState, seekerFreq);
+
     trAge.textContent = `${age.toFixed(1)}y`;
     trDateInput.value = astro.cal.dateStr;
     trDashaPill.textContent = astro.activeDasha.shortCode;
-    trSlider.value = age.toFixed(2);
-    trSlider.style.setProperty('--control-value', age.toFixed(2));
 
     const playBtn = $('#trPlay');
     playBtn.textContent = playing ? '⏸ Pause' : '▶ Play';
@@ -318,14 +336,13 @@ function bootApp() {
     cockpit.el.hidden = !cockpitOn;
     readerEl.hidden = cockpitOn;
     document.body.classList.toggle('cockpit-locked', cockpitOn);
-    syncThemeScheme();
 
     const appState = buildAppState();
 
     if (cockpitOn) {
-      cockpit.update(appState, {playing, playSpeedIdx, theme: cockpitTheme, wheelOpts});
+      cockpit.update(appState, {playing, playSpeedIdx, wheelOpts, todayAstro: cachedTodayAstro, seekerFreq});
     } else {
-      renderReaderChrome(appState.astro);
+      renderReaderChrome(appState);
       const host = document.createElement('div');
       viewHost.replaceChildren(host);
       if (activeTab === 'observatory') renderObservatoryView(host, appState, actions);
@@ -352,7 +369,7 @@ function bootApp() {
       renderAll();
       return;
     }
-    const dur = Math.min(820, Math.max(380, Math.abs(dest - start) * 26));
+    const dur = Math.min(780, Math.max(360, Math.abs(dest - start) * 24));
     const t0 = performance.now();
     const step = (now) => {
       const u = clamp((now - t0) / dur, 0, 1);
@@ -389,6 +406,11 @@ function bootApp() {
       renderAll();
     },
     warpToAge,
+    setSeekerFreq(f) {
+      seekerFreq = f;
+      persist();
+      renderAll();
+    },
     setDate(y, m, d) {
       stopPlayback();
       cancelWarp();
@@ -454,12 +476,14 @@ function bootApp() {
     addCustomEvent(ev) {
       customEvents = [...customEvents, ev];
       profile = rebuildProfile();
+      cachedTodayAstro = stateAtAge(profile, computeTodayAge());
       persist();
       renderAll();
     },
     deleteCustomEvent(id) {
       customEvents = customEvents.filter((c) => c.id !== id);
       profile = rebuildProfile();
+      cachedTodayAstro = stateAtAge(profile, computeTodayAge());
       persist();
       renderAll();
     },
@@ -470,6 +494,7 @@ function bootApp() {
         weights: patch.weights ? {...settings.weights, ...patch.weights} : settings.weights,
       };
       profile = rebuildProfile();
+      cachedTodayAstro = stateAtAge(profile, computeTodayAge());
       if (spouseBirth) spouseProfile = buildNatalProfile(spouseBirth, [], settings);
       persist();
       renderAll();
@@ -477,6 +502,7 @@ function bootApp() {
     resetSettings() {
       settings = {...DEFAULT_SETTINGS, weights: {...DEFAULT_SETTINGS.weights}};
       profile = rebuildProfile();
+      cachedTodayAstro = stateAtAge(profile, computeTodayAge());
       if (spouseBirth) spouseProfile = buildNatalProfile(spouseBirth, [], settings);
       persist();
       renderAll();
@@ -494,6 +520,17 @@ function bootApp() {
     openHelpModal() {
       helpModal.open();
     },
+    openDailyModal() {
+      stopPlayback();
+      cancelWarp();
+      dailyModal.open({profile, todayAstro: cachedTodayAstro, spouseProfile, isCustomProfile});
+    },
+    openAIDeepDive(focusEvent) {
+      stopPlayback();
+      cancelWarp();
+      const targetAstro = focusEvent ? stateAtAge(profile, focusEvent.age) : cachedTodayAstro;
+      dailyModal.open({profile, todayAstro: targetAstro, spouseProfile, isCustomProfile, focusEvent});
+    },
     loadSampleSpouse() {
       spouseBirth = {...PRESETS[1]};
       spouseProfile = buildNatalProfile(spouseBirth, [], settings);
@@ -506,9 +543,8 @@ function bootApp() {
       persist();
       renderAll();
     },
-    toggleTheme() {
-      cockpitTheme = cockpitTheme === 'cosmos' ? 'studio' : 'cosmos';
-      persist();
+    cycleTheme() {
+      cycleThemePreference();
       renderAll();
     },
     setLayoutMode(mode) {
@@ -528,7 +564,7 @@ function bootApp() {
     actions,
   });
 
-  // 3. Modals (Shared seamlessly across both Cockpit & Mobile/Reader modes!)
+  // 3. Modals
   const birthModal = createBirthModal({
     onSave(role, payload) {
       if (role === 'spouse') {
@@ -538,8 +574,10 @@ function bootApp() {
         else activeTab = 'spouse';
       } else {
         birth = payload;
+        isCustomProfile = true;
         profile = rebuildProfile();
         age = computeTodayAge();
+        cachedTodayAstro = stateAtAge(profile, age);
         selectedMahaIdx = null;
         cockpit.resetTrails();
       }
@@ -550,7 +588,19 @@ function bootApp() {
 
   const helpModal = createHelpModal();
 
-  // Playback Animation Loop
+  const dailyModal = createDailyModal({
+    onDismissForToday() {
+      try {
+        localStorage.setItem(DAILY_SEEN_KEY, todayKey());
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    onEditBirth() {
+      actions.openBirthModal();
+    },
+  });
+
   function tick(ts) {
     if (!playing) return;
     const dt = Math.min(0.1, (ts - lastTs) / 1000);
@@ -564,7 +614,6 @@ function bootApp() {
     if (playing) rafId = requestAnimationFrame(tick);
   }
 
-  // Reader / Mobile Chrome Listeners
   readerEl.addEventListener('click', (e) => {
     const nav = e.target.closest('[data-nav]')?.dataset.nav;
     if (nav) {
@@ -575,16 +624,15 @@ function bootApp() {
       return;
     }
     const step = e.target.closest('[data-step]')?.dataset.step;
-    if (step !== undefined) {
-      actions.stepAge(Number(step));
-    }
+    if (step !== undefined) actions.stepAge(Number(step));
   });
 
   $('#btnEnterCockpit').addEventListener('click', () => actions.setLayoutMode('cockpit'));
   $('#btnBirthEdit').addEventListener('click', () => actions.openBirthModal());
+  $('#btnDailyOpen').addEventListener('click', () => actions.openDailyModal());
+  $('#btnThemeReader').addEventListener('click', () => actions.cycleTheme());
   $('#btnHelpOpen').addEventListener('click', () => actions.openHelpModal());
 
-  trSlider.addEventListener('input', () => actions.setAgeDirect(Number(trSlider.value)));
   trDateInput.addEventListener('change', () => {
     if (!trDateInput.value) return;
     const [y, m, d] = trDateInput.value.split('-').map(Number);
@@ -595,12 +643,11 @@ function bootApp() {
   $('#trNatal').addEventListener('click', () => actions.setAgeDirect(0));
   $('#trToday').addEventListener('click', () => actions.jumpToday(false));
 
-  // Responsive breakpoint listener (switches cleanly when rotating iPad or resizing window)
   mqLarge.addEventListener('change', () => renderAll());
+  onThemeChange(() => renderAll());
 
-  // Keyboard shortcuts across both modes
   addEventListener('keydown', (e) => {
-    if (birthModal.dialog.open || helpModal.dialog.open) return;
+    if (birthModal.dialog.open || helpModal.dialog.open || dailyModal.dialog.open) return;
     if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
     if (e.key === 'Escape' && isCockpitActive() && cockpit.getOpenDrawer()) {
       cockpit.setDrawer('stage');
@@ -624,11 +671,25 @@ function bootApp() {
   });
 
   renderAll();
+
+  // Auto-open Daily Pulse briefing once per calendar day on visit
+  let lastSeen = '';
+  try { lastSeen = localStorage.getItem(DAILY_SEEN_KEY) || ''; } catch {}
+  if (lastSeen !== todayKey()) {
+    setTimeout(() => {
+      if (!birthModal.dialog.open && !helpModal.dialog.open && !dailyModal.dialog.open) {
+        actions.openDailyModal();
+      }
+    }, 260);
+  }
+
   window.JYOTISH_APP = {
     actions,
+    cockpit,
     get state() {
       return {
         birth,
+        isCustomProfile,
         spouseBirth,
         age,
         activeTab,
@@ -636,7 +697,8 @@ function bootApp() {
         spouseProfile,
         settings,
         cockpitActive: isCockpitActive(),
-        cockpitTheme,
+        themePreference: getThemePreference(),
+        seekerFreq,
       };
     },
   };

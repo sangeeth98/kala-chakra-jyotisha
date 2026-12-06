@@ -29,7 +29,7 @@ export function renderDashasView(container, appState, actions) {
               const isSel = d.index === selMaha.index;
               const isCurr = d.index === activeDasha.maha.index;
               return `
-              <button type="button" data-pick-maha="${d.index}" class="btn" style="flex:${Math.max(6, Math.min(20, d.endAge - d.startAge))} 0 76px;flex-direction:column;padding:8px 6px;border-color:${isSel ? 'var(--accent)' : isCurr ? 'var(--ink)' : 'var(--border-strong)'};background:${isSel ? 'var(--accent-soft)' : '#fff'}">
+              <button type="button" data-pick-maha="${d.index}" class="btn" style="flex:${Math.max(6, Math.min(20, d.endAge - d.startAge))} 0 76px;flex-direction:column;padding:8px 6px;border-color:${isSel ? 'var(--accent)' : isCurr ? 'var(--ink)' : 'var(--border-strong)'};background:${isSel ? 'var(--accent-soft)' : 'var(--bg-card)'}">
                 <span style="color:${GRAHAS[d.lord].color};font-size:12px;font-weight:800">${GRAHAS[d.lord].glyph} ${d.name}</span>
                 <span style="font-size:10.5px;color:var(--ink-mute)">${d.startAge.toFixed(0)}–${Math.min(100, d.endAge).toFixed(0)}y</span>
               </button>`;

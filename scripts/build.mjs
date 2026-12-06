@@ -131,7 +131,8 @@ const html = `<!doctype html>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
   <meta name="color-scheme" content="light dark"/>
-  <meta name="theme-color" content="#0c1018"/>
+  <script>try{var s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark"){document.querySelector('meta[name="color-scheme"]').content=s;}}catch(e){}</script>
+  <meta name="theme-color" content="#0b101d"/>
   <meta name="description" content="Deterministic Indian Astrology (Jyotisha) Observatory — Sidereal Kala-Chakra wheel, interactive map & Indian district picker, detailed Double-Transit life events, multi-scale timeline, Vedic calendar, and Spouse / Partner synastry."/>
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-status-bar-style" content="default"/>

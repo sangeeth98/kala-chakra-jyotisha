@@ -42,7 +42,7 @@ export function createHelpModal() {
         <div class="grid-metrics">
           ${GRAHAS.map(
             (g) => `
-            <div style="display:flex;gap:8px;align-items:flex-start;padding:7px 9px;border-radius:8px;background:#fff;border:1px solid var(--border)">
+            <div style="display:flex;gap:8px;align-items:flex-start;padding:7px 9px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border)">
               <span style="display:inline-flex;width:24px;height:24px;border-radius:50%;background:${g.color};color:#fff;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex-shrink:0">${g.glyph}</span>
               <div style="min-inline-size:0">
                 <div style="font-size:12px;font-weight:800">${g.sanskrit} · ${g.english}</div>

@@ -1,81 +1,82 @@
-// Large-Screen Gamified Observatory Cockpit (Laptop & iPad >= 768px)
-// Full-viewport 3D Kala-Chakra celestial stage + floating expandable HUD wings +
-// 1-click Period & Era Warp Deck (Mahadashas / Antardashas / Turning Points) +
-// frosted-glass floating analysis drawers that keep the live Period Deck interactive underneath.
+// Large-Screen Gamified 3D Observatory Cockpit (Laptop & iPad >= 768px)
+// Features: Full 360° 3D Kala-Chakra Orrery + Reset, tap-anywhere expandable HUD cards,
+// Multi-Frequency Segmented Rectangle Seeker (100Y / Era / Year / Month), unified Dark/Light
+// glass drawers, and 1-click Today's Pulse + AI Deep Dive.
 
 import {BHAVA_DOMAINS, clamp, GRAHAS} from '../engine/ephemeris.js';
+import {computeDailyVerdict} from './daily-modal.js';
 import {CHART_TABS, renderKundali} from './kundali.js';
 import {createOrrery3D} from './orrery-3d.js';
+import {getDimPalette, isDarkTheme, themeLabel} from './theme.js';
+import {createTimelineSeeker} from './timeline-seeker.js';
 import {renderCalendarView} from './view-calendar.js';
 import {renderDashasView} from './view-dashas.js';
 import {renderObservatoryView} from './view-observatory.js';
 import {renderSpouseView} from './view-spouse.js';
 import {renderTimelineView} from './view-timeline.js';
 
-const DIMS = [
-  {key: 'artha', label: 'Artha · Career', color: '#f97316'},
-  {key: 'dharma', label: 'Dharma · Purpose', color: '#eab308'},
-  {key: 'kama', label: 'Kama · Love', color: '#38bdf8'},
-  {key: 'moksha', label: 'Moksha · Peace', color: '#22c55e'},
-  {key: 'vitality', label: 'Vitality · Health', color: '#a855f7'},
+const DIM_DEFS = [
+  {key: 'artha', label: 'Artha · Career'},
+  {key: 'dharma', label: 'Dharma · Purpose'},
+  {key: 'kama', label: 'Kama · Love'},
+  {key: 'moksha', label: 'Moksha · Peace'},
+  {key: 'vitality', label: 'Vitality · Health'},
 ];
 
 const CAT_COLORS = {
-  MAJOR: '#f97316',
-  DASHA: '#eab308',
-  CAREER: '#fb923c',
-  LOVE: '#38bdf8',
-  HOME: '#22c55e',
+  MAJOR: '#f59e0b',
+  DASHA: '#a78bfa',
+  CAREER: '#f59e0b',
+  LOVE: '#fb7185',
+  HOME: '#34d399',
   KARMIC: '#818cf8',
-  AWAKENING: '#c084fc',
+  AWAKENING: '#22d3ee',
   PERSONAL: '#f43f5e',
 };
 
 const DRAWER_META = {
-  observatory: {title: 'Full Chart Matrix, Panchanga & Parashari Yogas', sub: 'Complete 9-Navagraha table, Vargottama & Shadbala diagnostics'},
-  timeline: {title: 'Multi-Scale Life Horizon & Detailed Event Dossiers', sub: 'Double-Transit proofs, 3-Phase Sade Sati, guidance & personal milestone journal'},
-  calendar: {title: 'Personalized Monthly Vedic Almanac', sub: 'Daily Tithi, Birth-Moon Tarabala, Chandrashtama alerts & planetary ingresses'},
-  dashas: {title: '120-Year Vimshottari Dashas & Calculation Dimensions', sub: 'Switch Ayanamsha, House System & Life-Flow weights live'},
-  spouse: {title: 'Partner / Spouse Analysis & Synchronized Joint Life Unfolding', sub: '36-pt Ashtakoota Guna Milan, Kuja balance, Mutual Synastry & Shared Couple Curve'},
+  observatory: {title: 'Full Chart, Panchanga & Parashari Yogas', sub: '9-Navagraha table, Vargottama & Shadbala diagnostics'},
+  timeline: {title: 'Life Horizon & Turning Point Dossiers', sub: 'Double-Transit triggers, Sade Sati phases, guidance & personal log'},
+  calendar: {title: 'Monthly Vedic Almanac', sub: 'Daily Tithi, Tarabala, Chandrashtama & planetary ingresses'},
+  dashas: {title: 'Vimshottari Dashas & Dimensions', sub: 'Ayanamsha, House System & composite weights'},
+  spouse: {title: 'Partner & Joint Life Analysis', sub: '36-point Ashtakoota, Kuja balance, mutual synastry & shared curve'},
 };
 
 export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
   const wrap = document.createElement('div');
   wrap.className = 'cockpit-shell';
   wrap.innerHTML = `
-    <!-- FULL-BLEED 3D CELESTIAL STAGE -->
-    <canvas id="ckCanvas" class="cockpit-canvas" aria-label="Interactive 3D Kala-Chakra Celestial Orrery"></canvas>
+    <canvas id="ckCanvas" class="cockpit-canvas" aria-label="Interactive 360-degree 3D Kala-Chakra Celestial Orrery"></canvas>
 
-    <!-- FLOATING TOP COMMAND DOCK -->
     <header class="ck-topbar">
       <div class="ck-top-left">
         <span class="brand-mark" aria-hidden="true">${brandSvg}</span>
         <div class="ck-id-block">
-          <div class="ck-title">Kala-Chakra Observatory</div>
+          <div class="ck-title">Kala-Chakra</div>
           <div id="ckSub" class="ck-sub"></div>
         </div>
-        <button type="button" id="ckBirthBtn" class="ck-pill ck-pill-accent">✎ Birth &amp; Map</button>
+        <button type="button" id="ckBirthBtn" class="ck-pill ck-pill-accent">Birth &amp; Map</button>
+        <button type="button" id="ckDailyBtn" class="ck-pill ck-daily-pill" title="Today's Tarabala, Chandrashtama &amp; Ask AI">Today</button>
       </div>
 
       <nav class="ck-nav" role="tablist" aria-label="Cockpit Views">
         <button type="button" role="tab" class="ck-tab" data-ck-drawer="stage" aria-selected="true">${icons.observatory} <span>3D Stage</span></button>
-        <button type="button" role="tab" class="ck-tab" data-ck-drawer="timeline" aria-selected="false">${icons.timeline} <span>Timeline &amp; Events</span></button>
+        <button type="button" role="tab" class="ck-tab" data-ck-drawer="timeline" aria-selected="false">${icons.timeline} <span>Timeline</span></button>
         <button type="button" role="tab" class="ck-tab" data-ck-drawer="calendar" aria-selected="false">${icons.calendar} <span>Calendar</span></button>
-        <button type="button" role="tab" class="ck-tab" data-ck-drawer="dashas" aria-selected="false">${icons.dashas} <span>Dashas &amp; Tune</span></button>
+        <button type="button" role="tab" class="ck-tab" data-ck-drawer="dashas" aria-selected="false">${icons.dashas} <span>Dashas</span></button>
         <button type="button" role="tab" class="ck-tab ck-tab-spouse" data-ck-drawer="spouse" aria-selected="false">${icons.spouse} <span>Partner</span></button>
       </nav>
 
       <div class="ck-top-right">
-        <button type="button" id="ckThemeBtn" class="ck-pill" title="Toggle Deep Cosmos vs Light Studio Atmosphere">✦ Cosmos</button>
-        <button type="button" id="ckZenBtn" class="ck-pill" aria-pressed="false" title="Toggle HUD Side Panels (Key H)">◫ Zen</button>
-        <button type="button" id="ckReaderBtn" class="ck-pill" title="Switch to Full-Page Scrollable Reader Layout">⊞ Reader</button>
-        <button type="button" id="ckHelpBtn" class="ck-pill" title="Vedic Astrology Glossary & Guide (Key ?)">? Guide</button>
+        <button type="button" id="ckThemeBtn" class="ck-pill" title="Switch Theme: Auto (Device) / Dark / Light">Auto</button>
+        <button type="button" id="ckZenBtn" class="ck-pill" aria-pressed="false" title="Hide side panels (Key H)">Zen</button>
+        <button type="button" id="ckReaderBtn" class="ck-pill" title="Switch to scrollable page layout">Reader</button>
+        <button type="button" id="ckHelpBtn" class="ck-pill" title="Glossary &amp; Terms (Key ?)">? Guide</button>
       </div>
     </header>
 
-    <!-- FLOATING LEFT HUD WING: LIFE-FORCE TELEMETRY & TURNING POINT QUEST -->
-    <aside id="ckWingLeft" class="ck-wing ck-wing-left" aria-label="Live Life-Force Telemetry">
-      <section class="ck-hud-card">
+    <aside id="ckWingLeft" class="ck-wing ck-wing-left" aria-label="Life-Force Telemetry">
+      <section class="ck-hud-card ck-card-expandable" data-card-expand="timeline" tabindex="0" aria-label="Life-Force Telemetry — tap to expand Timeline">
         <div class="ck-hud-head">
           <div>
             <div class="ck-hud-title">LIFE-FORCE TELEMETRY</div>
@@ -83,37 +84,36 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
           </div>
           <div class="row" style="gap:5px;flex-wrap:nowrap;flex-shrink:0">
             <span id="ckCompScore" class="ck-score-pill">80</span>
-            <button type="button" class="ck-icon-btn" data-ck-drawer="timeline" title="Expand Full Timeline &amp; Dossiers" aria-label="Expand Full Timeline &amp; Dossiers">⤢</button>
+            <span class="ck-expand-cue" aria-hidden="true">⤢</span>
           </div>
         </div>
         <div id="ckGauges" class="ck-gauges"></div>
         <div id="ckAlerts" class="ck-alerts"></div>
       </section>
 
-      <section class="ck-hud-card">
+      <section class="ck-hud-card ck-card-expandable" data-card-expand="dashas" tabindex="0" aria-label="Active Chapter &amp; Turning Point — tap to expand Dashas">
         <div class="ck-hud-head">
           <div>
             <div class="ck-hud-title">ACTIVE CHAPTER &amp; TURNING POINT</div>
             <div id="ckDashaLine" class="ck-hud-sub"></div>
           </div>
-          <button type="button" class="ck-icon-btn" data-ck-drawer="dashas" title="Expand Full Dasha Roadmap" aria-label="Expand Full Dasha Roadmap">⤢</button>
+          <span class="ck-expand-cue" aria-hidden="true">⤢</span>
         </div>
         <div class="ck-prog-track"><div id="ckMahaProg" class="ck-prog-fill"></div></div>
         <div id="ckActiveEvent" class="ck-quest-box"></div>
         <div class="ck-quest-actions">
-          <button type="button" id="ckPrevEv" class="ck-pill ck-pill-xs">◀ Prev Turning Pt</button>
-          <button type="button" id="ckNextEv" class="ck-pill ck-pill-xs">Next Turning Pt ▶</button>
-          <button type="button" class="ck-pill ck-pill-xs" data-ck-drawer="timeline">Dossiers ⤢</button>
+          <button type="button" id="ckPrevEv" class="ck-pill ck-pill-xs">◀ Prev</button>
+          <button type="button" id="ckNextEv" class="ck-pill ck-pill-xs">Next ▶</button>
+          <button type="button" class="ck-pill ck-pill-xs" data-ck-drawer="timeline">Dossiers</button>
         </div>
       </section>
     </aside>
 
-    <!-- FLOATING RIGHT HUD WING: MINI-KUNDALI & GRAHA INSPECTOR -->
-    <aside id="ckWingRight" class="ck-wing ck-wing-right" aria-label="Kundali &amp; Planet Telemetry">
-      <section class="ck-hud-card">
+    <aside id="ckWingRight" class="ck-wing ck-wing-right" aria-label="Kundali and Planet Telemetry">
+      <section class="ck-hud-card ck-card-expandable" data-card-expand="observatory" tabindex="0" aria-label="Kundali Matrix — tap to expand Full Chart">
         <div class="ck-hud-head">
           <div class="ck-hud-title">KUNDALI MATRIX</div>
-          <button type="button" class="ck-icon-btn" data-ck-drawer="observatory" title="Expand Full Chart, Panchanga &amp; Yogas" aria-label="Expand Full Chart, Panchanga &amp; Yogas">⤢</button>
+          <span class="ck-expand-cue" aria-hidden="true">⤢</span>
         </div>
         <div id="ckChartTabs" class="ck-mini-tabs"></div>
         <div class="ck-kundali-box">
@@ -121,22 +121,25 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
         </div>
       </section>
 
-      <section class="ck-hud-card">
+      <section class="ck-hud-card ck-card-expandable" data-card-expand="observatory" tabindex="0" aria-label="Selected Graha Inspector — tap to expand Full Table">
         <div class="ck-hud-head">
-          <div class="ck-hud-title">SELECTED GRAHA INSPECTOR</div>
-          <button type="button" id="ckFocusCamBtn" class="ck-pill ck-pill-xs" title="Zoom 3D camera onto selected planet">◎ Focus 3D</button>
+          <div class="ck-hud-title">SELECTED GRAHA</div>
+          <div class="row" style="gap:4px;flex-wrap:nowrap">
+            <button type="button" id="ckFocusCamBtn" class="ck-pill ck-pill-xs" title="Focus 3D camera on planet">Focus 3D</button>
+            <span class="ck-expand-cue" aria-hidden="true">⤢</span>
+          </div>
         </div>
         <div id="ckGrahaPills" class="ck-graha-dock"></div>
         <div id="ckGrahaReadout" class="ck-graha-readout"></div>
       </section>
     </aside>
 
-    <!-- FLOATING STAGE CAMERA & LAYER CONTROLS (BOTTOM-CENTER ABOVE DECK) -->
     <div id="ckStageTools" class="ck-stage-tools" aria-label="3D Stage Camera and Layer Controls">
       <div class="ck-tool-group">
-        <button type="button" class="ck-pill ck-pill-xs active" data-cam="orrery">3D Orrery</button>
-        <button type="button" class="ck-pill ck-pill-xs" data-cam="top">Top Dial</button>
-        <button type="button" class="ck-pill ck-pill-xs" data-cam="horizon">Horizon</button>
+        <button type="button" class="ck-pill ck-pill-xs active" data-cam="orrery">3D</button>
+        <button type="button" class="ck-pill ck-pill-xs" data-cam="top">Top</button>
+        <button type="button" class="ck-pill ck-pill-xs" data-cam="horizon">Edge</button>
+        <button type="button" id="ckResetCam" class="ck-pill ck-pill-xs" title="Reset 360° camera orientation &amp; zoom">↺ Reset</button>
         <button type="button" class="ck-pill ck-pill-xs" data-zoom="-110" aria-label="Zoom in">＋</button>
         <button type="button" class="ck-pill ck-pill-xs" data-zoom="110" aria-label="Zoom out">－</button>
       </div>
@@ -149,41 +152,27 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
       </div>
     </div>
 
-    <!-- FLOATING FROSTED-GLASS ANALYSIS DRAWER (OPENS OVER 3D STAGE WHILE KEEPING PERIOD DECK LIVE) -->
     <section id="ckDrawer" class="ck-drawer" hidden aria-label="Detailed Analysis Overlay">
       <div class="ck-drawer-head">
         <div>
           <h2 id="ckDrawerTitle" class="ck-drawer-title"></h2>
           <div id="ckDrawerSub" class="ck-drawer-sub"></div>
         </div>
-        <button type="button" id="ckDrawerClose" class="ck-pill ck-pill-accent">✕ Back to 3D Stage</button>
+        <button type="button" id="ckDrawerClose" class="ck-pill ck-pill-accent">Back to 3D Stage</button>
       </div>
       <div id="ckDrawerBody" class="ck-drawer-body"></div>
     </section>
 
-    <!-- GAMIFIED BOTTOM PERIOD & TIME WARP DECK (ALWAYS ACCESSIBLE) -->
-    <footer class="ck-deck" aria-label="Period Switcher and Time Warp Deck">
-      <!-- Row 1: Easy 1-Click Period Toggle (Mahadasha Eras | Sub-Periods | Turning Points) -->
-      <div class="ck-period-row">
-        <div class="ck-period-mode" role="group" aria-label="Period Toggle Mode">
-          <button type="button" class="ck-pm-btn active" data-pm="eras">Eras (Mahadasha)</button>
-          <button type="button" class="ck-pm-btn" data-pm="bhukti">Sub-Periods</button>
-          <button type="button" class="ck-pm-btn" data-pm="milestones">Turning Points</button>
-        </div>
-        <div id="ckPeriodStrip" class="ck-period-strip"></div>
-      </div>
+    <footer class="ck-deck" aria-label="Segmented Multi-Frequency Timeline Seeker and Controls">
+      <!-- Row 1: Segmented Multi-Frequency Rectangle Seeker -->
+      <div id="ckSeekerHost" class="ck-seeker-host"></div>
 
-      <!-- Row 2: Fluid Scrubbing Track with Glowing Milestone Diamonds + Transport -->
+      <!-- Row 2: Live Readout + Transport + Quick Period Steps -->
       <div class="ck-transport-row">
         <div class="ck-tr-readout">
           <span id="ckAge" class="ck-age">36.6y</span>
           <input id="ckDateInput" type="date" class="ck-input-date" aria-label="Jump to exact date"/>
           <span id="ckDashaBadge" class="ck-dasha-chip">RA · SK · BU</span>
-        </div>
-
-        <div class="ck-scrubber-wrap">
-          <div id="ckEventPins" class="ck-event-pins" aria-hidden="true"></div>
-          <input id="ckSlider" type="range" class="astro-range ck-range" min="0" max="100" step="0.02" value="36.6" aria-label="Scrub life timeline from age 0 to 100"/>
         </div>
 
         <div class="ck-tr-controls">
@@ -207,14 +196,21 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
   root.appendChild(wrap);
   const $ = (s) => wrap.querySelector(s);
 
-  let periodMode = 'eras'; // 'eras' | 'bhukti' | 'milestones'
-  let openDrawer = null; // null | 'observatory' | 'timeline' | 'calendar' | 'dashas' | 'spouse'
+  let openDrawer = null;
   let zenMode = false;
   let lastState = null;
   let lastDrawerRenderKey = '';
 
   const orrery = createOrrery3D($('#ckCanvas'), {
     onSelectGraha: (gid) => actions.setTracked(gid),
+  });
+
+  const seeker = createTimelineSeeker($('#ckSeekerHost'), {
+    onSeek: (targetAge, isDrag) => {
+      if (isDrag) actions.setAgeDirect(targetAge);
+      else actions.warpToAge(targetAge);
+    },
+    onFreqChange: (f) => actions.setSeekerFreq(f),
   });
 
   function findClosestEventIdx(events, age) {
@@ -225,55 +221,6 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
       if (d < bestD) { bestD = d; best = i; }
     });
     return best;
-  }
-
-  function renderPeriodStrip(appState) {
-    const {profile, astro, age} = appState;
-    const strip = $('#ckPeriodStrip');
-    if (periodMode === 'eras') {
-      const dashas = profile.dashaData.dashas.filter((d) => d.startAge < 100);
-      strip.innerHTML = dashas
-        .map((d) => {
-          const isAct = age >= d.startAge && age < d.endAge;
-          const g = GRAHAS[d.lord];
-          const pct = isAct ? clamp(((age - d.startAge) / Math.max(0.1, d.endAge - d.startAge)) * 100, 2, 100) : 0;
-          const jumpAge = clamp(d.startAge + 0.15, 0, 99.8);
-          return `<button type="button" class="ck-era-chip ${isAct ? 'active' : ''}" data-warp="${jumpAge.toFixed(2)}" style="--era-col:${g.color};--era-pct:${pct.toFixed(1)}%">
-            <span class="p-dot" style="background:${g.color}"></span>
-            <b>${g.sanskrit}</b>
-            <span class="ck-era-span">${Math.round(d.startAge)}–${Math.min(100, Math.round(d.endAge))}y</span>
-          </button>`;
-        })
-        .join('');
-    } else if (periodMode === 'bhukti') {
-      const currMaha = profile.dashaData.dashas.find((d) => age >= d.startAge && age < d.endAge) || profile.dashaData.dashas[0];
-      strip.innerHTML = currMaha.antardashas
-        .map((ad) => {
-          const isAct = age >= ad.startAge && age < ad.endAge;
-          const g = GRAHAS[ad.subLord];
-          const jumpAge = clamp(ad.startAge + 0.05, 0, 99.9);
-          return `<button type="button" class="ck-era-chip ${isAct ? 'active' : ''}" data-warp="${jumpAge.toFixed(2)}" style="--era-col:${g.color}">
-            <span class="p-dot" style="background:${g.color}"></span>
-            <b>${currMaha.name.slice(0, 2)}–${ad.subName}</b>
-            <span class="ck-era-span">${ad.startDate.slice(0, 4)}–${ad.endDate.slice(2, 4)}</span>
-          </button>`;
-        })
-        .join('');
-    } else {
-      const majors = appState.allEvents.filter((e) => e.intensity === 'MAJOR' || e.category === 'PERSONAL').slice(0, 28);
-      const closestIdx = findClosestEventIdx(majors, age);
-      strip.innerHTML = majors
-        .map((ev, i) => {
-          const isAct = i === closestIdx && Math.abs(ev.age - age) < 1.2;
-          const col = CAT_COLORS[ev.category] || '#f97316';
-          return `<button type="button" class="ck-era-chip ${isAct ? 'active' : ''}" data-warp="${ev.age.toFixed(2)}" style="--era-col:${col}" title="${ev.title} (${ev.windowLabel || ev.dateStr})">
-            <span class="p-dot" style="background:${col}"></span>
-            <b>${ev.title.split('·')[0].trim().slice(0, 22)}</b>
-            <span class="ck-era-span">${ev.age.toFixed(0)}y</span>
-          </button>`;
-        })
-        .join('');
-    }
   }
 
   function renderDrawerContent(appState, force = false) {
@@ -287,8 +234,8 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     $('#ckDrawerTitle').textContent = meta.title;
     $('#ckDrawerSub').textContent = meta.sub;
 
-    // Avoid tearing down focused search input inside Timeline while scrubbing/typing
-    const renderKey = `${openDrawer}|${appState.profile.birth.jd}|${appState.age.toFixed(3)}|${appState.tracked}|${appState.chartMode}|${appState.spouseChartMode}|${appState.timelineScale}|${appState.evCategory}|${appState.selectedMahaIdx}|${appState.spouseProfile?.birth.jd || ''}|${JSON.stringify(appState.activeDims)}|${JSON.stringify(appState.profile.settings)}|${appState.customEvents.length}`;
+    const darkKey = isDarkTheme() ? 'dark' : 'light';
+    const renderKey = `${openDrawer}|${darkKey}|${appState.profile.birth.jd}|${appState.age.toFixed(3)}|${appState.tracked}|${appState.chartMode}|${appState.spouseChartMode}|${appState.timelineScale}|${appState.evCategory}|${appState.selectedMahaIdx}|${appState.spouseProfile?.birth.jd || ''}|${JSON.stringify(appState.activeDims)}|${JSON.stringify(appState.profile.settings)}|${appState.customEvents.length}`;
     if (!force && renderKey === lastDrawerRenderKey) return;
     lastDrawerRenderKey = renderKey;
 
@@ -313,41 +260,49 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     if (lastState) renderDrawerContent(lastState, true);
   }
 
-  function update(appState, {playing, playSpeedIdx, theme, wheelOpts}) {
+  function update(appState, {playing, playSpeedIdx, wheelOpts, todayAstro, seekerFreq}) {
     lastState = appState;
+    const dark = isDarkTheme();
+    const dimCols = getDimPalette(dark);
     const {profile, astro, age, tracked, chartMode, allEvents} = appState;
     const {natal, transit, activeDasha, lifeScores, tarabala, chandrashtama} = astro;
 
-    wrap.dataset.theme = theme;
     wrap.classList.toggle('zen', zenMode);
-    $('#ckThemeBtn').textContent = theme === 'cosmos' ? '✦ Cosmos' : '☀ Studio';
+    $('#ckThemeBtn').textContent = themeLabel();
     $('#ckZenBtn').setAttribute('aria-pressed', String(zenMode));
-    $('#ckZenBtn').textContent = zenMode ? '◫ Show HUD' : '◫ Zen';
+    $('#ckZenBtn').textContent = zenMode ? 'Show HUD' : 'Zen';
 
-    // Update 3D Orrery
-    orrery.setState(astro, tracked, wheelOpts, theme);
+    // Update Today's Daily Pulse status button
+    const verdict = computeDailyVerdict(todayAstro);
+    const dailyBtn = $('#ckDailyBtn');
+    dailyBtn.textContent = verdict.shortBadge;
+    dailyBtn.dataset.tone = verdict.tone;
+
+    // Update 3D Orrery with consistent Dark/Light flag
+    orrery.setState(astro, tracked, wheelOpts, dark);
 
     // Top identity subtitle
     $('#ckSub').textContent = `${profile.birth.name} · ${natal.lagna.rashiName} Lagna · ${natal.grahas[1].rashiName} Moon · ${profile.birth.placeName}`;
 
-    // Left HUD Card 1: Life-Force Gauges
+    // Left HUD Card 1: Life-Force Gauges (using high-contrast theme-aligned palette!)
     $('#ckCompScore').textContent = `${lifeScores.composite}`;
     $('#ckTaraSub').textContent = `Tarabala: ${tarabala.name} (${tarabala.badge}) · ${astro.cal.displayDate}`;
-    $('#ckGauges').innerHTML = DIMS.map((d) => {
+    $('#ckGauges').innerHTML = DIM_DEFS.map((d) => {
       const val = lifeScores[d.key];
+      const col = dimCols[d.key];
       return `<div class="ck-gauge-row">
         <div class="ck-gauge-lbl"><span>${d.label}</span><b>${val}</b></div>
-        <div class="ck-gauge-bar"><div class="ck-gauge-fill" style="width:${val}%;background:${d.color}"></div></div>
+        <div class="ck-gauge-bar"><div class="ck-gauge-fill" style="width:${val}%;background:${col}"></div></div>
       </div>`;
     }).join('');
 
     const alerts = [];
     if (lifeScores.sadeSati) {
-      alerts.push(`<span class="badge badge-violet">Shani Sade Sati · ${lifeScores.sadePhase}</span>`);
+      alerts.push(`<span class="badge badge-violet">Sade Sati · ${lifeScores.sadePhase || 'Active'}</span>`);
     } else {
       alerts.push(`<span class="badge badge-good">Sade Sati Clear</span>`);
     }
-    if (chandrashtama) alerts.push(`<span class="badge badge-accent">⚠ Chandrashtama Day</span>`);
+    if (chandrashtama) alerts.push(`<span class="badge badge-accent">Chandrashtama</span>`);
     alerts.push(`<span class="badge badge-blue">Guru H${transit.grahas[4].house} (${natal.bindusByRashi[transit.grahas[4].rashi]}b)</span>`);
     $('#ckAlerts').innerHTML = alerts.join('');
 
@@ -360,7 +315,7 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     const cIdx = findClosestEventIdx(allEvents, age);
     const ev = allEvents[cIdx];
     if (ev) {
-      const col = CAT_COLORS[ev.category] || '#f97316';
+      const col = CAT_COLORS[ev.category] || '#f59e0b';
       const blurb = ev.summary || ev.formula || ev.detailedNarrative || '';
       $('#ckActiveEvent').innerHTML = `
         <div class="row" style="justify-content:space-between;gap:6px;margin-bottom:3px">
@@ -399,55 +354,29 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
       </div>
     `;
 
-    // Stage layer pressed states
     wrap.querySelectorAll('[data-lopt]').forEach((b) => {
       b.setAttribute('aria-pressed', String(Boolean(wheelOpts[b.dataset.lopt])));
     });
 
-    // Bottom Period Strip & Time Warp Controls
-    renderPeriodStrip(appState);
+    // Update Segmented Rectangle Seeker
+    seeker.update(appState, seekerFreq);
 
     $('#ckAge').textContent = `${age.toFixed(1)}y`;
     $('#ckDateInput').value = astro.cal.dateStr;
     $('#ckDashaBadge').textContent = activeDasha.shortCode;
-
-    const slider = $('#ckSlider');
-    slider.value = age.toFixed(2);
-    slider.style.setProperty('--control-value', age.toFixed(2));
-
-    // Render glowing milestone diamonds along the scrubber track
-    const majorPins = allEvents.filter((e) => e.intensity === 'MAJOR' || e.category === 'PERSONAL');
-    $('#ckEventPins').innerHTML = majorPins
-      .map((e) => {
-        const col = CAT_COLORS[e.category] || '#f97316';
-        return `<span class="ck-pin" style="left:${clamp(e.age, 0.5, 99.5).toFixed(2)}%;background:${col}" title="${e.age.toFixed(1)}y: ${e.title}"></span>`;
-      })
-      .join('');
 
     const playBtn = $('#ckPlay');
     playBtn.textContent = playing ? '⏸ Pause' : '▶ Play';
     playBtn.setAttribute('aria-pressed', String(playing));
     $('#ckSpeed').value = String(playSpeedIdx);
 
-    // Keep open glass drawer live-synced
     renderDrawerContent(appState, false);
   }
 
-  // Unified Cockpit Event Wiring
   wrap.addEventListener('click', (e) => {
+    // 1. Explicit buttons / tabs / planet picks always take priority
     const dr = e.target.closest('[data-ck-drawer]')?.dataset.ckDrawer;
     if (dr) { setDrawer(dr); return; }
-
-    const pm = e.target.closest('[data-pm]')?.dataset.pm;
-    if (pm) {
-      periodMode = pm;
-      wrap.querySelectorAll('[data-pm]').forEach((b) => b.classList.toggle('active', b.dataset.pm === pm));
-      if (lastState) renderPeriodStrip(lastState);
-      return;
-    }
-
-    const warp = e.target.closest('[data-warp]')?.dataset.warp;
-    if (warp !== undefined) { actions.warpToAge(Number(warp)); return; }
 
     const step = e.target.closest('[data-ck-step]')?.dataset.ckStep;
     if (step !== undefined) { actions.stepAge(Number(step)); return; }
@@ -472,20 +401,40 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     if (gr) {
       const id = Number(gr.dataset.ckGraha ?? gr.dataset.kundaliGraha);
       if (Number.isFinite(id)) actions.setTracked(id);
+      return;
+    }
+
+    // 2. Tap anywhere on an expandable HUD card (outside inner buttons/inputs/links) opens its expanded view!
+    if (e.target.closest('button, input, select, a, [data-kundali-graha]')) return;
+    const expandCard = e.target.closest('[data-card-expand]');
+    if (expandCard) {
+      setDrawer(expandCard.dataset.cardExpand);
+    }
+  });
+
+  wrap.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-card-expand]')) {
+      e.preventDefault();
+      setDrawer(e.target.dataset.cardExpand);
     }
   });
 
   $('#ckBirthBtn').addEventListener('click', () => actions.openBirthModal());
+  $('#ckDailyBtn').addEventListener('click', () => actions.openDailyModal());
   $('#ckHelpBtn').addEventListener('click', () => actions.openHelpModal());
-  $('#ckThemeBtn').addEventListener('click', () => actions.toggleTheme());
+  $('#ckThemeBtn').addEventListener('click', () => actions.cycleTheme());
   $('#ckReaderBtn').addEventListener('click', () => actions.setLayoutMode('reader'));
   $('#ckZenBtn').addEventListener('click', () => {
     zenMode = !zenMode;
     wrap.classList.toggle('zen', zenMode);
     $('#ckZenBtn').setAttribute('aria-pressed', String(zenMode));
-    $('#ckZenBtn').textContent = zenMode ? '◫ Show HUD' : '◫ Zen';
+    $('#ckZenBtn').textContent = zenMode ? 'Show HUD' : 'Zen';
   });
   $('#ckFocusCamBtn').addEventListener('click', () => orrery.setPreset('focus'));
+  $('#ckResetCam').addEventListener('click', () => {
+    orrery.resetCamera();
+    wrap.querySelectorAll('[data-cam]').forEach((b) => b.classList.toggle('active', b.dataset.cam === 'orrery'));
+  });
   $('#ckDrawerClose').addEventListener('click', () => setDrawer('stage'));
 
   $('#ckPrevEv').addEventListener('click', () => {
@@ -499,9 +448,6 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     if (next) actions.warpToAge(next.age);
   });
 
-  $('#ckSlider').addEventListener('input', (e) => {
-    actions.setAgeDirect(Number(e.target.value));
-  });
   $('#ckDateInput').addEventListener('change', (e) => {
     if (!e.target.value) return;
     const [y, m, d] = e.target.value.split('-').map(Number);
@@ -519,5 +465,6 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     getOpenDrawer: () => openDrawer,
     toggleZen() { $('#ckZenBtn').click(); },
     resetTrails: () => orrery.resetTrails(),
+    orrery,
   };
 }

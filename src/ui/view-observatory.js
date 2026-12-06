@@ -19,8 +19,8 @@ export function renderObservatoryView(container, appState, actions) {
         <section class="card" aria-label="Kala-Chakra Celestial Wheel">
           <div class="card-head">
             <div>
-              <h2 class="card-title">Kala-Chakra Celestial Sky Wheel</h2>
-              <div class="card-subtitle">Outer orbs = Live Gochara (${astro.cal.displayDate}) · Inner rings = Natal Birth Anchors</div>
+              <h2 class="card-title">Kala-Chakra Sky Wheel</h2>
+              <div class="card-subtitle">Outer orbs: Gochara (${astro.cal.displayDate}) · Inner rings: Natal</div>
             </div>
             <div class="row" style="gap:4px">
               <button type="button" class="btn btn-sm" data-wopt="showNatal" aria-pressed="${wheelOpts.showNatal}">Natal</button>
@@ -76,10 +76,7 @@ export function renderObservatoryView(container, appState, actions) {
         <div class="stack">
           <section class="card" aria-label="Vedic Kundali Horoscope Chart">
             <div class="card-head">
-              <div>
-                <h2 class="card-title">Kundali Matrix</h2>
-                <div class="card-subtitle">Tap any planet symbol to highlight it on the Kala-Chakra wheel</div>
-              </div>
+              <h2 class="card-title">Kundali Matrix</h2>
               <div class="row" style="gap:4px">
                 ${CHART_TABS.map(
                   (ct) => `<button type="button" class="btn btn-sm ${chartMode === ct.id ? 'active' : ''}" data-chart-mode="${ct.id}">${ct.label}</button>`,
