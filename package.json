@@ -1,0 +1,20 @@
+{
+  "name": "kala-chakra-jyotisha",
+  "version": "2.0.0",
+  "type": "module",
+  "private": true,
+  "description": "Deterministic Indian Astrology (Jyotisha) Observatory — Sidereal Kala-Chakra wheel, interactive district & map birth picker, multi-scale life timeline, Double-Transit life-changing event dossiers, Vedic calendar, and Spouse / Partner synastry.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/dev.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "5.3.0",
+    "@fontsource/jetbrains-mono": "5.3.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.1",
+    "playwright": "1.58.2"
+  }
+}
