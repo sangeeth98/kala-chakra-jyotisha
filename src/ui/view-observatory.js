@@ -104,7 +104,17 @@ export function renderObservatoryView(container, appState, actions) {
               <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle)">
                 <div style="font-size:10px;font-weight:700;color:var(--ink-mute)">JANMA RASHI (MOON)</div>
                 <b>${natal.grahas[1].rashiName} ${natal.grahas[1].degFormatted}</b>
-                <div style="font-size:11px;color:var(--ink-mute)">${natal.panchanga.nakshatra}</div>
+                <div style="font-size:11px;color:var(--ink-mute)">${RASHIS[natal.grahas[1].rashi].english} Moon Sign</div>
+              </div>
+              <div style="padding:8px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent)">
+                <div style="font-size:10px;font-weight:800;color:var(--accent)">JANMA NAKSHATRA (BIRTH STAR)</div>
+                <b>${natal.grahas[1].nakshatraName} · Pada ${natal.grahas[1].pada}</b>
+                <div style="font-size:11px;color:var(--ink-sec)">Star Lord: ${GRAHAS[natal.grahas[1].nakshatraLord].sanskrit} (${GRAHAS[natal.grahas[1].nakshatraLord].english})</div>
+              </div>
+              <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle)">
+                <div style="font-size:10px;font-weight:700;color:var(--ink-mute)">LIVE MOON STAR (GOCHARA)</div>
+                <b>${transit.grahas[1].nakshatraName} · Pada ${transit.grahas[1].pada}</b>
+                <div style="font-size:11px;color:var(--ink-mute)">${transit.grahas[1].rashiName} · ${tarabala.name} Star</div>
               </div>
               <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle)">
                 <div style="font-size:10px;font-weight:700;color:var(--ink-mute)">BIRTH TITHI &amp; VARA</div>
@@ -192,7 +202,7 @@ export function renderObservatoryView(container, appState, actions) {
     const gPick = e.target.closest('[data-pick-graha], [data-wheel-graha], [data-kundali-graha]');
     if (gPick) {
       const idx = Number(gPick.dataset.pickGraha ?? gPick.dataset.wheelGraha ?? gPick.dataset.kundaliGraha);
-      actions.selectGraha(idx);
+      actions.setTracked(idx);
       return;
     }
     const cMode = e.target.closest('[data-chart-mode]')?.dataset.chartMode;

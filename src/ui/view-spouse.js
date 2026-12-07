@@ -100,9 +100,9 @@ export function renderSpouseView(container, appState, actions) {
           <div>
             <h2 style="font-size:18px;font-weight:800">${profile.birth.name} &amp; ${spouseProfile.birth.name}</h2>
             <div style="font-size:12.5px;color:var(--ink-mute);margin-top:2px">
-              <b>${profile.birth.name}:</b> ${RASHIS[profile.natal.lagna.rashi].sanskrit} Lagna · ${profile.natal.grahas[1].rashiName} Moon (${profile.birth.date})
+              <b>${profile.birth.name}:</b> ${RASHIS[profile.natal.lagna.rashi].sanskrit} Lagna · ${profile.natal.grahas[1].rashiName} Rashi · ${profile.natal.grahas[1].nakshatraName} P${profile.natal.grahas[1].pada} (${profile.birth.date})
               &nbsp;|&nbsp;
-              <b>${spouseProfile.birth.name}:</b> ${RASHIS[spouseProfile.natal.lagna.rashi].sanskrit} Lagna · ${spouseProfile.natal.grahas[1].rashiName} Moon (${spouseProfile.birth.date})
+              <b>${spouseProfile.birth.name}:</b> ${RASHIS[spouseProfile.natal.lagna.rashi].sanskrit} Lagna · ${spouseProfile.natal.grahas[1].rashiName} Rashi · ${spouseProfile.natal.grahas[1].nakshatraName} P${spouseProfile.natal.grahas[1].pada} (${spouseProfile.birth.date})
             </div>
           </div>
           <div class="row" style="gap:6px">

@@ -1093,7 +1093,10 @@ details.astro-details summary { cursor: pointer; font-size: 12.5px; font-weight:
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-inline-size: 210px;
+  max-inline-size: 240px;
+}
+@media (min-width: 1320px) {
+  .ck-sub { max-inline-size: 360px; }
 }
 
 .ck-nav {
@@ -1618,6 +1621,98 @@ details.astro-details summary { cursor: pointer; font-size: 12.5px; font-weight:
 .odo-tape-sub {
   font-size: 9.5px;
   font-weight: 600;
+  color: var(--ink-mute);
+}
+
+/* Floating 3D Map Hover Decoder Tooltip (Unified Dark & Light) */
+.ck-3d-tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 45;
+  inline-size: max-content;
+  max-inline-size: 296px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ck-glass-strong);
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--border-strong);
+  border-inline-start: 3px solid var(--tip-accent, var(--accent));
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.36);
+  color: var(--ink);
+  pointer-events: none;
+  will-change: transform;
+}
+.ck-3d-tip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.ck-3d-tip-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.ck-3d-tip-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--ink-mute);
+  text-transform: uppercase;
+  text-align: end;
+}
+.ck-3d-tip-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.25;
+  margin-bottom: 6px;
+}
+.ck-3d-tip-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-size: 11.5px;
+}
+.ck-3d-tip-rows > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+.ck-3d-tip-rows span {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-mute);
+  flex-shrink: 0;
+}
+.ck-3d-tip-rows b {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: end;
+  line-height: 1.3;
+}
+.ck-3d-tip-hint {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--border);
+  font-size: 10.5px;
   color: var(--ink-mute);
 }
 

@@ -56,6 +56,7 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
   wrap.className = 'cockpit-shell';
   wrap.innerHTML = `
     <canvas id="ckCanvas" class="cockpit-canvas" aria-label="Interactive 360-degree 3D Kala-Chakra Celestial Orrery"></canvas>
+    <div id="ck3dTip" class="ck-3d-tip" hidden role="tooltip"></div>
 
     <header class="ck-topbar">
       <div class="ck-top-left">
@@ -201,8 +202,53 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
   let lastState = null;
   let lastDrawerRenderKey = '';
 
+  const tipEl = $('#ck3dTip');
+  let lastTipKey = '';
+
+  function updateHoverTip(info) {
+    if (!info || openDrawer) {
+      if (!tipEl.hidden) {
+        tipEl.hidden = true;
+        lastTipKey = '';
+      }
+      return;
+    }
+    const key = `${info.code}|${info.title}|${info.rows.map((r) => r[1]).join('|')}`;
+    if (key !== lastTipKey) {
+      lastTipKey = key;
+      tipEl.style.setProperty('--tip-accent', info.color || 'var(--accent)');
+      tipEl.innerHTML = `
+        <div class="ck-3d-tip-head">
+          <span class="ck-3d-tip-code"><span class="p-dot" style="background:${info.color}"></span>${info.code}</span>
+          <span class="ck-3d-tip-tag">${info.tag}</span>
+        </div>
+        <div class="ck-3d-tip-title">${info.title}</div>
+        <div class="ck-3d-tip-rows">
+          ${info.rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}
+        </div>
+        ${info.hint ? `<div class="ck-3d-tip-hint">${info.hint}</div>` : ''}
+      `;
+    }
+    tipEl.hidden = false;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const rect = tipEl.getBoundingClientRect();
+    const tw = rect.width || 276;
+    const th = rect.height || 160;
+    const rightGuard = !zenMode && vw >= 1180 ? 306 : 14;
+    const leftGuard = !zenMode && vw >= 1180 ? 306 : 12;
+    let x = info.clientX + 18;
+    let y = info.clientY + 16;
+    if (x + tw > vw - rightGuard) x = info.clientX - tw - 18;
+    if (y + th > vh - 134) y = info.clientY - th - 16;
+    x = clamp(x, Math.min(leftGuard, Math.max(12, vw - tw - 12)), Math.max(12, vw - tw - 12));
+    y = clamp(y, 68, Math.max(68, vh - th - 12));
+    tipEl.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+  }
+
   const orrery = createOrrery3D($('#ckCanvas'), {
     onSelectGraha: (gid) => actions.setTracked(gid),
+    onHoverInfo: updateHoverTip,
   });
 
   const seeker = createTimelineSeeker($('#ckSeekerHost'), {
@@ -256,6 +302,10 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
 
   function setDrawer(name) {
     openDrawer = name === 'stage' || !name ? null : name;
+    if (openDrawer) {
+      tipEl.hidden = true;
+      lastTipKey = '';
+    }
     wrap.querySelectorAll('[data-ck-drawer]').forEach((b) => {
       if (b.getAttribute('role') === 'tab') {
         const target = b.dataset.ckDrawer;
@@ -286,8 +336,9 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     // Update 3D Orrery with consistent Dark/Light flag
     orrery.setState(astro, tracked, wheelOpts, dark);
 
-    // Top identity subtitle
-    $('#ckSub').textContent = `${profile.birth.name} · ${natal.lagna.rashiName} Lagna · ${natal.grahas[1].rashiName} Moon · ${profile.birth.placeName}`;
+    // Top identity subtitle (Lagna, Rashi & Janma Nakshatra)
+    const moonN = natal.grahas[1];
+    $('#ckSub').textContent = `${profile.birth.name} · ${natal.lagna.rashiName} Lagna · ${moonN.rashiName} Rashi · ${moonN.nakshatraName} P${moonN.pada}`;
 
     // Left HUD Card 1: Life-Force Gauges (using high-contrast theme-aligned palette!)
     $('#ckCompScore').textContent = `${lifeScores.composite}`;
@@ -301,7 +352,10 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
       </div>`;
     }).join('');
 
-    const alerts = [];
+    const starLord = GRAHAS[moonN.nakshatraLord]?.sanskrit || '';
+    const alerts = [
+      `<span class="badge badge-gold" title="Janma Nakshatra (Birth Star) · Ruler: ${starLord}">★ ${moonN.nakshatraName} P${moonN.pada}</span>`,
+    ];
     if (lifeScores.sadeSati) {
       alerts.push(`<span class="badge badge-violet">Sade Sati · ${lifeScores.sadePhase || 'Active'}</span>`);
     } else {
@@ -353,7 +407,9 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
       </div>
       <div class="ck-g-meta">
         <div><span>TRANSIT</span><b>${tG.rashiName} ${tG.degFormatted} (H${tG.house})</b></div>
+        <div><span>TRANSIT STAR</span><b>${tG.nakshatraName} P${tG.pada}</b></div>
         <div><span>NATAL</span><b>${nG.rashiName} (H${nG.house}) · ${nG.dignity.split(' ')[0]}</b></div>
+        <div><span>NATAL STAR</span><b>${nG.nakshatraName} P${nG.pada}</b></div>
         <div><span>ROLE</span><b>${nG.functional.role}</b></div>
         <div><span>DRISHTI</span><b>Houses ${tG.aspectedHouses.join(', ')}</b></div>
       </div>

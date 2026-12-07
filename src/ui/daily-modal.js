@@ -75,7 +75,7 @@ export function createDailyModal({onDismissForToday, onEditBirth}) {
     });
 
     $('#dmTitle').textContent = focusEvent ? `AI Deep Dive · ${focusEvent.title}` : `Today for ${profile.birth.name}`;
-    $('#dmSub').textContent = `${cal.displayDate} · ${natal.lagna.rashiName} Lagna · ${natal.grahas[1].rashiName} Moon (${natal.grahas[1].nakshatraName})`;
+    $('#dmSub').textContent = `${cal.displayDate} · ${natal.lagna.rashiName} Lagna · ${natal.grahas[1].rashiName} Rashi · ${natal.grahas[1].nakshatraName} P${natal.grahas[1].pada}`;
 
     const tips = [];
     if (chandrashtama) {

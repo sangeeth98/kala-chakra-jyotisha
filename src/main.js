@@ -300,9 +300,10 @@ function bootApp() {
   });
 
   function renderReaderChrome(appState) {
+    const moonN = profile.natal.grahas[1];
     $('#topProfileSub').innerHTML = `
       <b>${profile.birth.name}</b>
-      <span>· ${profile.natal.lagna.rashiName} Lagna · ${profile.natal.grahas[1].rashiName} Rashi</span>
+      <span>· ${profile.natal.lagna.rashiName} Lagna · ${moonN.rashiName} Rashi · ${moonN.nakshatraName} P${moonN.pada}</span>
       <span>· ${profile.birth.placeName}</span>
     `;
     const verdict = computeDailyVerdict(cachedTodayAstro);
