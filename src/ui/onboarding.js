@@ -3,8 +3,10 @@
 // Uses accessible post-interaction form validation (:user-invalid + aria-invalid sync),
 // live district/city search, and an interactive map pin picker.
 
+import {loadGeoCore, searchGeoAtlas} from '../engine/geo-atlas.js';
 import {estimateTimezone, reverseGeocode, searchLocalPlaces, searchRemotePlaces} from '../engine/places.js';
 import {createMapPicker} from './map-picker.js';
+import {createRegionCascade} from './region-cascade.js';
 import {themeLabel} from './theme.js';
 
 export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTheme, onOpenHelp}) {
@@ -55,11 +57,13 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
           </div>
 
           <div class="field">
-            <label for="obPlaceSearch">Birth Location (District, City, or Town) <span aria-hidden="true">*</span></label>
-            <input id="obPlaceSearch" name="placeSearch" class="input" type="search" placeholder="Search district or city (e.g., Chennai, Madurai, Bengaluru, Mumbai, London)..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"/>
-            <div id="obSearchStatus" class="field-hint">Type a city/district or tap directly on the map below to place your birth pin.</div>
+            <label for="obPlaceSearch">Birth Location (City, District, State, Prefecture, or Address) <span aria-hidden="true">*</span></label>
+            <input id="obPlaceSearch" name="placeSearch" class="input" type="search" placeholder="Search any city, district, state, prefecture, county (e.g., Madurai, Kyoto, Surrey, Austin)..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"/>
+            <div id="obSearchStatus" class="field-hint">Search worldwide (250 countries · 4,963 states/prefectures/counties + OpenStreetMap) or browse below.</div>
             <div id="obResults" class="search-results" hidden></div>
           </div>
+
+          <div id="obCascadeHost"></div>
 
           <div id="obMapHost"></div>
 
@@ -135,6 +139,19 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
     },
   });
 
+  // Preload open global geo atlas & wire Country -> State/Prefecture/County -> City/District selector
+  loadGeoCore().catch(() => {});
+  createRegionCascade($('#obCascadeHost'), {
+    idPrefix: 'obReg',
+    onPick: ({name, lat, lon, tz, zoom}) => {
+      revGeoSeq++;
+      updateLocReadout(name, lat, lon, tz);
+      $('#obPlaceSearch').value = name;
+      $('#obResults').hidden = true;
+      map.setPin(lat, lon, zoom || 8);
+    },
+  });
+
   const renderResults = (items) => {
     const box = $('#obResults');
     if (!items.length) {
@@ -169,12 +186,19 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
 
   $('#obPlaceSearch').addEventListener('input', () => {
     const q = $('#obPlaceSearch').value.trim();
-    const local = searchLocalPlaces(q, 6);
+    const atlasHits = searchGeoAtlas(q, {limit: 7, includeCountries: false}).map((h) => ({
+      name: h.label,
+      lat: h.lat,
+      lon: h.lon,
+      tz: h.tz,
+      source: h.kind === 'admin' ? 'region' : 'offline',
+    }));
+    const local = atlasHits.length ? atlasHits : searchLocalPlaces(q, 6);
     renderResults(local);
     clearTimeout(debounceTimer);
     if (abortCtrl) abortCtrl.abort();
     if (q.length < 2) return;
-    $('#obSearchStatus').textContent = 'Searching districts & OpenStreetMap...';
+    $('#obSearchStatus').textContent = 'Searching global atlas & OpenStreetMap...';
     debounceTimer = setTimeout(async () => {
       abortCtrl = new AbortController();
       const remote = await searchRemotePlaces(q, abortCtrl.signal);
@@ -183,12 +207,12 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
         for (const r of remote) {
           if (!merged.some((m) => Math.hypot(m.lat - r.lat, m.lon - r.lon) < 0.15)) merged.push(r);
         }
-        renderResults(merged.slice(0, 8));
+        renderResults(merged.slice(0, 9));
         $('#obSearchStatus').textContent = `Found ${merged.length} matching places.`;
       } else {
         $('#obSearchStatus').textContent = local.length
-          ? `Showing ${local.length} built-in districts/cities.`
-          : 'No match found — tap directly on the map below.';
+          ? `Showing ${local.length} global atlas matches.`
+          : 'No match found — browse by Country/Region below or tap the map.';
       }
     }, 320);
   });

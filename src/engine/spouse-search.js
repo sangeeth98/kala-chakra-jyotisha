@@ -4,6 +4,7 @@
 // into rich astrological profiles ready for 1-click full Partner View simulation.
 
 import {AYANAMSHAS, fromJulianDay, NAKSHATRAS, parseBirthToJD, RASHIS, SIDEREAL_YEAR} from './ephemeris.js';
+import {loadGeoCore, resolveTargetsToLocations} from './geo-atlas.js';
 import {resolveSearchLocations} from './places.js';
 
 export const REGRESSION_FEATURES = [
@@ -109,7 +110,13 @@ function decodeCandidate(out, base, locations, labelPrefix) {
 }
 
 export async function runHypotheticalSpouseSearch(profile, query) {
-  const locations = resolveSearchLocations(query);
+  let locations;
+  if (Array.isArray(query.targets) && query.targets.length) {
+    const core = await loadGeoCore().catch(() => null);
+    locations = resolveTargetsToLocations(query.targets, core);
+  } else {
+    locations = resolveSearchLocations(query);
+  }
   const userBirth = profile.birth;
   const ayanSpec = AYANAMSHAS.find((a) => a.id === (profile.settings?.ayanamsha || 'lahiri')) || AYANAMSHAS[0];
 

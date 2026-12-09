@@ -2,6 +2,7 @@ import esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {buildGeoAtlas} from './build-geo-atlas.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -102,6 +103,9 @@ const wasmSrc = path.join(rootDir, 'src/wasm/synastry_search.wasm');
 if (fs.existsSync(wasmSrc)) {
   fs.copyFileSync(wasmSrc, path.join(assetsDir, 'synastry_search.wasm'));
 }
+
+// Compile open-source Natural Earth coastlines + global countries/states/prefectures/districts atlas
+buildGeoAtlas(rootDir, assetsDir);
 
 // Emit SVG favicon (Kala-Chakra Dharma Wheel emblem)
 const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">

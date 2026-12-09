@@ -2,8 +2,10 @@
 // Supports unlimited local profiles: switch, edit existing, "+ Add New Profile", delete,
 // or enter a real Partner's birth chart, with district/city search + interactive map picker.
 
+import {loadGeoCore, searchGeoAtlas} from '../engine/geo-atlas.js';
 import {estimateTimezone, reverseGeocode, searchLocalPlaces, searchRemotePlaces} from '../engine/places.js';
 import {createMapPicker} from './map-picker.js';
+import {createRegionCascade} from './region-cascade.js';
 
 export function wireLightDismiss(dlg) {
   if (!('closedBy' in HTMLDialogElement.prototype)) {
@@ -56,13 +58,15 @@ export function createBirthModal({onSave, onSwitchProfile, onDeleteProfile}) {
         </div>
 
         <div class="field">
-          <label for="bmPlaceSearch">Search Birth District, City, or Town</label>
+          <label for="bmPlaceSearch">Search Birth City, District, State, Prefecture, or Address</label>
           <div class="row" style="flex-wrap:nowrap">
-            <input id="bmPlaceSearch" name="placeSearch" class="input" type="search" placeholder="Type district or city (e.g., Madurai, Thrissur, Pune, Jaipur, London)..." autocomplete="off" autocorrect="off" spellcheck="false"/>
+            <input id="bmPlaceSearch" name="placeSearch" class="input" type="search" placeholder="Type city, district, state, prefecture, or county (e.g., Madurai, Kyoto, Surrey, Pune)..." autocomplete="off" autocorrect="off" spellcheck="false"/>
           </div>
-          <div id="bmSearchStatus" style="font-size:11px;color:var(--ink-mute)">Showing built-in districts &amp; live OpenStreetMap lookup when online.</div>
+          <div id="bmSearchStatus" style="font-size:11px;color:var(--ink-mute)">Global open atlas (250 countries · 4,963 subdivisions) + live OpenStreetMap lookup.</div>
           <div id="bmResults" class="search-results" hidden></div>
         </div>
+
+        <div id="bmCascadeHost"></div>
 
         <div id="bmMapHost"></div>
 
@@ -123,6 +127,21 @@ export function createBirthModal({onSave, onSwitchProfile, onDeleteProfile}) {
     },
   });
 
+  loadGeoCore().catch(() => {});
+  const regionCascade = createRegionCascade($('#bmCascadeHost'), {
+    idPrefix: 'bmReg',
+    onPick: ({name, lat, lon, tz, zoom}) => {
+      revGeoSeq++;
+      $('#bmPlaceLabel').value = name;
+      $('#bmLat').value = Number(lat).toFixed(4);
+      $('#bmLon').value = Number(lon).toFixed(4);
+      $('#bmTz').value = tz;
+      $('#bmPlaceSearch').value = name;
+      $('#bmResults').hidden = true;
+      map.setPin(lat, lon, zoom || 8);
+    },
+  });
+
   const renderResults = (items) => {
     const box = $('#bmResults');
     if (!items.length) {
@@ -160,12 +179,19 @@ export function createBirthModal({onSave, onSwitchProfile, onDeleteProfile}) {
 
   $('#bmPlaceSearch').addEventListener('input', () => {
     const q = $('#bmPlaceSearch').value.trim();
-    const local = searchLocalPlaces(q, 6);
+    const atlasHits = searchGeoAtlas(q, {limit: 7, includeCountries: false}).map((h) => ({
+      name: h.label,
+      lat: h.lat,
+      lon: h.lon,
+      tz: h.tz,
+      source: h.kind === 'admin' ? 'region' : 'offline',
+    }));
+    const local = atlasHits.length ? atlasHits : searchLocalPlaces(q, 6);
     renderResults(local);
     clearTimeout(debounceTimer);
     if (abortCtrl) abortCtrl.abort();
     if (q.length < 2) return;
-    $('#bmSearchStatus').textContent = 'Searching OpenStreetMap districts & towns...';
+    $('#bmSearchStatus').textContent = 'Searching global atlas & OpenStreetMap...';
     debounceTimer = setTimeout(async () => {
       abortCtrl = new AbortController();
       const remote = await searchRemotePlaces(q, abortCtrl.signal);
@@ -174,12 +200,12 @@ export function createBirthModal({onSave, onSwitchProfile, onDeleteProfile}) {
         for (const r of remote) {
           if (!merged.some((m) => Math.hypot(m.lat - r.lat, m.lon - r.lon) < 0.15)) merged.push(r);
         }
-        renderResults(merged.slice(0, 8));
+        renderResults(merged.slice(0, 9));
         $('#bmSearchStatus').textContent = `Found ${merged.length} matching places.`;
       } else {
         $('#bmSearchStatus').textContent = local.length
-          ? `Showing ${local.length} built-in districts/cities.`
-          : 'No matches found — tap directly on the map below.';
+          ? `Showing ${local.length} global atlas matches.`
+          : 'No matches found — browse by Country/Region below or tap the map.';
       }
     }, 340);
   });
@@ -194,6 +220,7 @@ export function createBirthModal({onSave, onSwitchProfile, onDeleteProfile}) {
 
   const fillForm = (data, isBlank = false) => {
     revGeoSeq++;
+    regionCascade.reset();
     $('#bmName').value = isBlank ? '' : (data?.name || '');
     $('#bmDate').value = isBlank ? '' : (data?.date || '');
     $('#bmTime').value = isBlank ? '06:30' : (data?.time || '06:30');

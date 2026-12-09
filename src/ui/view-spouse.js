@@ -1,28 +1,26 @@
 // Partner Studio:
-// 1) Hypothetical Spouse Discovery Engine (Rust WebAssembly + Multivariate OLS Linear Regression)
-//    Filter by Entire World, Multi-Country list, Indian State, Specific District/City, or Map Pin,
-//    plus Comfortable Age Gap or Custom Date Window & Birth-Time Lagna sweep resolution.
-//    Predicts the Absolute Best vs. Average Baseline hypothetical match and ranks top diverse windows.
-// 2) Full Partner Synastry & Calendar-Aligned Joint Life Timeline (36-Pt Ashtakoota, Kuja, D-9, Kundalis).
+// 1) Primary View: Real Partner Analysis (36-Pt Ashtakoota, Kuja Balance, Mutual Synastry,
+//    Calendar-Aligned Joint Life Timeline & Side-by-Side D-1/D-9 Kundalis)
+// 2) Secondary Hidden Lab ("Advanced · Explore hypothetical match windows"):
+//    Gamified 3D Interactive Globe + Global Hierarchical Multi-Select Region Explorer
+//    (250 Countries -> 4,963 Native States/Prefectures/Counties -> 148,000+ Cities/Districts)
+//    powered by Rust WebAssembly & Multivariate OLS Linear Regression.
 
 import {RASHIS} from '../engine/ephemeris.js';
 import {
-  estimateTimezone,
-  GAZETTEER,
-  getCountries,
-  getIndianStates,
-  resolveSearchLocations,
-  reverseGeocode,
-  searchLocalPlaces,
-} from '../engine/places.js';
+  loadCountryCities,
+  loadGeoCore,
+  searchGeoAtlas,
+} from '../engine/geo-atlas.js';
+import {estimateTimezone, reverseGeocode} from '../engine/places.js';
 import {runHypotheticalSpouseSearch} from '../engine/spouse-search.js';
 import {buildSpouseAnalysis} from '../engine/synastry.js';
+import {createGlobe3D} from './globe-3d.js';
 import {renderKundali} from './kundali.js';
-import {createMapPicker} from './map-picker.js';
 import {getChartPalette, isDarkTheme} from './theme.js';
 
-// Persistent per-profile finder query & last result cache (survives tab switches cleanly)
 const finderCache = new Map();
+const CONTINENTS = ['All', 'Asia', 'Europe', 'North America', 'South America', 'Africa', 'Oceania'];
 
 function getFinderState(profile) {
   const key = `${profile.birth.jd}|${profile.birth.lat.toFixed(3)}|${profile.birth.lon.toFixed(3)}|${profile.settings.ayanamsha}`;
@@ -30,18 +28,21 @@ function getFinderState(profile) {
     const birthYear = profile.birth.year;
     finderCache.set(key, {
       query: {
-        scope: 'world', // 'world' | 'countries' | 'state' | 'city' | 'pin'
-        countries: ['India', 'USA', 'UK'],
-        state: 'Tamil Nadu',
-        cityId: 'chennai',
-        cityFilter: '',
-        customPin: {name: profile.birth.placeName, lat: profile.birth.lat, lon: profile.birth.lon, tz: profile.birth.tz},
+        targets: [{kind: 'world', key: 'world', label: 'Entire World'}],
         dateMode: 'gap', // 'gap' | 'custom'
         minGap: -4,
         maxGap: 4,
         startDate: `${Math.max(1900, birthYear - 4)}-01-01`,
         endDate: `${Math.min(2030, birthYear + 4)}-12-31`,
         slotsPerDay: 6,
+      },
+      ui: {
+        continent: 'All',
+        browseLevel: 'countries', // 'countries' | 'admins' | 'cities'
+        browseCc: null,
+        browseAdminCode: null,
+        browseFilter: '',
+        globalSearch: '',
       },
       result: null,
       loading: false,
@@ -61,12 +62,10 @@ function renderDistributionAndCalibrationSvg(result, dark) {
   const pal = getChartPalette(dark);
   const {histogram, summary, scatter} = result;
 
-  // Dual panel SVG: Left = Score Histogram (0..100), Right = Predicted ŷ vs Actual y Scatter
   const W = 760;
   const H = 224;
   let svg = `<rect x="0" y="0" width="${W}" height="${H}" rx="10" fill="${pal.bg}"/>`;
 
-  // --- LEFT PANEL: Score Distribution Histogram (x: 34..376) ---
   const hL = 34;
   const hR = 372;
   const hT = 36;
@@ -93,22 +92,19 @@ function renderDistributionAndCalibrationSvg(result, dark) {
     svg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(2, binW - 2).toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${fill}" opacity="0.86"><title>${i * 5}–${(i + 1) * 5}: ${cnt.toLocaleString()} profiles</title></rect>`;
   });
 
-  // Axis ticks 0..100
   for (const v of [0, 25, 50, 75, 100]) {
     const x = hL + (v / 100) * hW;
     svg += `<text x="${x.toFixed(1)}" y="${hB + 14}" text-anchor="middle" font-size="9.5" font-weight="600" fill="${pal.inkMute}">${v}</text>`;
   }
 
-  // Vertical markers: Average μ and Absolute Best
   const meanX = hL + (summary.meanScore / 100) * hW;
   const bestX = hL + (summary.maxScore / 100) * hW;
   svg += `<line x1="${meanX.toFixed(1)}" y1="${hT}" x2="${meanX.toFixed(1)}" y2="${hB}" stroke="${pal.partnerB}" stroke-width="1.8" stroke-dasharray="4 3"/>`;
-  svg += `<text x="${Math.min(hR - 26, Math.max(hL + 26, meanX)).toFixed(1)}" y="${hT - 2}" text-anchor="middle" font-size="9" font-weight="800" fill="${pal.partnerB}">Avg μ ${summary.meanScore}</text>`;
+  svg += `<text x="${Math.min(hR - 26, Math.max(hL + 26, meanX)).toFixed(1)}" y="${hT - 4}" text-anchor="middle" font-size="9" font-weight="800" fill="${pal.partnerB}">Avg μ ${summary.meanScore}</text>`;
 
   svg += `<line x1="${bestX.toFixed(1)}" y1="${hT}" x2="${bestX.toFixed(1)}" y2="${hB}" stroke="${pal.accent}" stroke-width="2"/>`;
   svg += `<text x="${Math.min(hR - 22, bestX - 4).toFixed(1)}" y="${hT + 11}" text-anchor="end" font-size="9" font-weight="800" fill="${pal.accent}">Best ${summary.maxScore}</text>`;
 
-  // --- RIGHT PANEL: Linear Regression Fit (Actual y vs Predicted ŷ, x: 422..740) ---
   const sL = 422;
   const sR = 740;
   const sT = 36;
@@ -123,7 +119,6 @@ function renderDistributionAndCalibrationSvg(result, dark) {
 
   svg += `<text x="${sL}" y="16" font-size="10.5" font-weight="800" fill="${pal.inkSec}">OLS LINEAR REGRESSION FIT (R² = ${summary.rSquared.toFixed(3)} · RMSE ${summary.rmse})</text>`;
   svg += `<rect x="${sL}" y="${sT}" width="${sW}" height="${sH}" fill="none" stroke="${pal.line}" stroke-width="1"/>`;
-  // Ideal 45-degree fit line y = ŷ
   svg += `<line x1="${sx(minAxis).toFixed(1)}" y1="${sy(minAxis).toFixed(1)}" x2="${sx(maxAxis).toFixed(1)}" y2="${sy(maxAxis).toFixed(1)}" stroke="${pal.accent}" stroke-width="1.6" stroke-dasharray="4 3"/>`;
 
   for (const pt of scatter) {
@@ -133,7 +128,6 @@ function renderDistributionAndCalibrationSvg(result, dark) {
     svg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="2.6" fill="${col}" opacity="0.65"/>`;
   }
 
-  // Plot Best & Avg markers prominently on scatter
   svg += `<circle cx="${sx(result.average.predY).toFixed(1)}" cy="${sy(result.average.score).toFixed(1)}" r="5" fill="${pal.partnerB}" stroke="${pal.bg}" stroke-width="1.5"/>`;
   svg += `<circle cx="${sx(result.best.predY).toFixed(1)}" cy="${sy(result.best.score).toFixed(1)}" r="5.5" fill="${pal.accent}" stroke="${pal.bg}" stroke-width="1.5"/>`;
 
@@ -146,91 +140,424 @@ function renderDistributionAndCalibrationSvg(result, dark) {
   return svg;
 }
 
-function renderFinderTab(host, appState, actions) {
+// Stateful single-mount Hypothetical Spouse Lab controller (zero duplicate listeners!)
+function mountFinderTab(host, appState, actions) {
   const {profile} = appState;
   const state = getFinderState(profile);
-  const {query} = state;
+  const {query, ui} = state;
   const dark = isDarkTheme();
-  const countries = getCountries();
-  const states = getIndianStates();
 
-  const renderScopeControls = () => {
-    if (query.scope === 'world') {
-      const worldCount = resolveSearchLocations({scope: 'world'}).length;
-      return `<div class="finder-scope-note">Sweeps <b>${worldCount} balanced global hubs</b> across India, Americas, Europe, Middle East, Asia-Pacific, and Africa to capture all global timezones and local Ascendants (Lagnas).</div>`;
-    }
-    if (query.scope === 'countries') {
-      return `
-        <div class="stack" style="gap:8px">
-          <div class="row" style="justify-content:space-between;align-items:center">
-            <span style="font-size:11.5px;color:var(--ink-mute)">Toggle one or more countries (${query.countries.length} selected):</span>
-            <div class="row" style="gap:5px">
-              <button type="button" class="btn btn-sm btn-subtle" data-ctry-preset="india_diaspora">India + Diaspora</button>
-              <button type="button" class="btn btn-sm btn-subtle" data-ctry-preset="all">All (${countries.length})</button>
+  let geoCore = null;
+  let activeCityShard = null;
+  let searchDebounce = null;
+
+  // Mount static shell ONCE — only targeted inner containers re-render!
+  host.innerHTML = `
+    <div class="stack">
+      <section class="card" aria-label="Gamified 3D Globe & Global Region Selector">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Hypothetical Spouse Compatibility Lab</h2>
+            <div class="card-subtitle">Spin the 3D globe or drill into any country’s native states, prefectures, counties, and districts — powered by Rust WASM &amp; OLS Linear Regression</div>
+          </div>
+          <button type="button" id="sfRunBtn" class="btn btn-primary btn-sm">Run Search</button>
+        </div>
+
+        <!-- Selected Targets Tray (1-click remove on any chip, zero locked items!) -->
+        <div id="sfTray" class="geo-tray"></div>
+
+        <!-- 2-Column Gamified Command Deck: 3D Globe + Global Hierarchical Explorer -->
+        <div class="geo-command-grid">
+          <div id="sfGlobeHost"></div>
+
+          <div class="geo-browser">
+            <div class="geo-search-wrap">
+              <input id="sfGlobalSearch" class="input" type="search" value="${ui.globalSearch}" placeholder="Search any country, state, prefecture, county, district, or city..." autocomplete="off" autocorrect="off" spellcheck="false"/>
+              <div id="sfSearchDrops" class="search-results" hidden></div>
+            </div>
+            <div id="sfBrowserBody" class="geo-browser-body">
+              <div style="padding:18px;font-size:12.5px;color:var(--ink-mute)">Loading global atlas (250 countries, 4,963 subdivisions)...</div>
             </div>
           </div>
-          <div class="finder-chip-grid">
-            ${countries
-              .map((c) => {
-                const on = query.countries.includes(c.country);
-                return `<button type="button" class="finder-chip ${on ? 'active' : ''}" data-ctry-toggle="${c.country}" aria-pressed="${on}">${c.country} <span>${c.count}</span></button>`;
-              })
-              .join('')}
-          </div>
         </div>
-      `;
+
+        <!-- Age Gap / Date Range & Birth-Time Sweep -->
+        <div id="sfTimeHost" class="finder-time-grid" style="margin-top:14px"></div>
+      </section>
+
+      <div id="sfResultsHost" class="stack"></div>
+    </div>
+  `;
+
+  const $ = (s) => host.querySelector(s);
+
+  const globe = createGlobe3D($('#sfGlobeHost'), {
+    onToggleCountry(cc) {
+      if (!geoCore) return;
+      const c = geoCore.countryByCc.get(cc);
+      if (!c) return;
+      toggleTarget({
+        kind: 'country',
+        key: `country:${c.cc}`,
+        cc: c.cc,
+        name: c.name,
+        label: c.name,
+        lat: c.lat,
+        lon: c.lon,
+        tz: c.tz,
+      });
+      // Also inspect this country in the side explorer so its states/prefectures/counties appear immediately!
+      ui.browseLevel = 'admins';
+      ui.browseCc = c.cc;
+      ui.browseAdminCode = null;
+      ui.browseFilter = '';
+      renderBrowser();
+      syncGlobe();
+    },
+    onToggleAdmin(item) {
+      if (item.kind === 'city' || item.kind === 'pin') {
+        toggleTarget(item);
+      } else {
+        toggleTarget({
+          kind: 'admin',
+          key: `admin:${item.cc}:${item.code}`,
+          cc: item.cc,
+          code: item.code,
+          name: item.name,
+          countryName: item.countryName,
+          label: `${item.name}, ${item.countryName}`,
+          lat: item.lat,
+          lon: item.lon,
+          tz: item.tz,
+        });
+      }
+      renderBrowser();
+      syncGlobe();
+    },
+    onInspectCountry(cc) {
+      if (!geoCore?.countryByCc.has(cc)) return;
+      const c = geoCore.countryByCc.get(cc);
+      ui.browseLevel = 'admins';
+      ui.browseCc = cc;
+      ui.browseAdminCode = null;
+      ui.browseFilter = '';
+      globe.flyTo(c.lat, c.lon, c.cc === 'JP' || c.cc === 'GB' || c.cc === 'IN' ? 2.4 : 2.0);
+      renderBrowser();
+      syncGlobe();
+    },
+    async onDropPin(lat, lon) {
+      const tz = estimateTimezone(lat, lon);
+      const pinKey = `pin:${lat.toFixed(2)},${lon.toFixed(2)}`;
+      const pinObj = {
+        kind: 'pin',
+        key: pinKey,
+        name: `Pin (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)`,
+        label: `Pin (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)`,
+        lat: Number(lat.toFixed(4)),
+        lon: Number(lon.toFixed(4)),
+        tz,
+      };
+      query.targets = query.targets.filter((t) => t.kind !== 'world' && t.key !== pinKey);
+      query.targets.push(pinObj);
+      renderTray();
+      syncGlobe();
+      scheduleSearch();
+      const rev = await reverseGeocode(lat, lon);
+      pinObj.name = rev.name;
+      pinObj.label = rev.name;
+      pinObj.tz = rev.tz;
+      renderTray();
+      syncGlobe();
+    },
+  });
+
+  function hasTarget(key) {
+    return query.targets.some((t) => t.key === key);
+  }
+
+  function toggleTarget(targetObj) {
+    const exists = hasTarget(targetObj.key);
+    if (targetObj.kind === 'world') {
+      query.targets = [{kind: 'world', key: 'world', label: 'Entire World'}];
+    } else if (exists) {
+      // Cleanly remove — NEVER blocked from deselecting!
+      query.targets = query.targets.filter((t) => t.key !== targetObj.key);
+    } else {
+      // Adding any specific region clears the broad "Entire World" placeholder automatically
+      query.targets = [...query.targets.filter((t) => t.kind !== 'world'), targetObj];
     }
-    if (query.scope === 'state') {
-      return `
-        <div class="form-grid">
-          <div class="field">
-            <label for="sfStateSelect">Indian State / Union Territory</label>
-            <select id="sfStateSelect" class="input">
-              ${states.map((s) => `<option value="${s.state}" ${s.state === query.state ? 'selected' : ''}>${s.state} (${s.count} districts)</option>`).join('')}
-            </select>
-          </div>
-        </div>
-      `;
-    }
-    if (query.scope === 'city') {
-      const filtered = searchLocalPlaces(query.cityFilter, 18);
-      const activeCity = GAZETTEER.find((p) => p.id === query.cityId) || GAZETTEER[0];
-      return `
-        <div class="stack" style="gap:8px">
-          <div class="row" style="justify-content:space-between;align-items:center;gap:8px">
-            <input id="sfCitySearch" class="input" type="search" value="${query.cityFilter}" placeholder="Filter any district or world city (e.g., Madurai, Kochi, Pune, London, New York)..." style="max-inline-size:440px"/>
-            <span class="badge badge-blue">Active: ${activeCity.name}</span>
-          </div>
-          <div class="finder-chip-grid">
-            ${filtered
-              .map(
-                (p) => `<button type="button" class="finder-chip ${p.id === query.cityId ? 'active' : ''}" data-city-pick="${p.id}">${p.name}</button>`,
-              )
-              .join('')}
-          </div>
-        </div>
-      `;
-    }
-    // scope === 'pin'
-    return `
-      <div class="stack" style="gap:8px">
-        <div class="row" style="justify-content:space-between;align-items:center">
-          <span style="font-size:12px;color:var(--ink-sec)">Tap any district, coast, or city on the map to search hypothetical births at that exact latitude &amp; longitude:</span>
-          <span id="sfPinLabel" class="badge badge-accent">${query.customPin.name} (${query.customPin.lat.toFixed(2)}°, ${query.customPin.lon.toFixed(2)}°)</span>
-        </div>
-        <div id="sfMapHost"></div>
+    renderTray();
+    syncGlobe();
+    scheduleSearch();
+  }
+
+  function syncGlobe() {
+    globe.setState({
+      home: {name: profile.birth.placeName, lat: profile.birth.lat, lon: profile.birth.lon},
+      targets: query.targets,
+      inspectCc: ui.browseCc,
+      results: state.result,
+    });
+  }
+
+  function renderTray() {
+    const tray = $('#sfTray');
+    if (!tray) return;
+    const isWorld = query.targets.some((t) => t.kind === 'world');
+    const count = query.targets.length;
+
+    tray.innerHTML = `
+      <div class="row" style="gap:6px;align-items:center;flex:1">
+        <span style="font-size:10.5px;font-weight:800;letter-spacing:0.06em;color:var(--ink-mute);text-transform:uppercase">SELECTED REGIONS:</span>
+        ${
+          count === 0
+            ? `<span style="font-size:12px;color:var(--accent);font-weight:600">None selected — pick any country/prefecture/district below or click Entire World</span>`
+            : query.targets
+                .map(
+                  (t) => `
+              <button type="button" class="geo-sel-pill ${t.kind === 'world' ? 'world' : ''}" data-remove-key="${t.key}" title="Click to deselect ${t.label}">
+                <span>${t.label}</span>
+                <b aria-hidden="true">✕</b>
+              </button>`,
+                )
+                .join('')
+        }
+      </div>
+      <div class="row" style="gap:5px;flex-shrink:0">
+        <button type="button" class="btn btn-sm ${isWorld ? 'active' : 'btn-subtle'}" data-tray-action="world">Entire World</button>
+        ${count > 0 && !isWorld ? `<button type="button" class="btn btn-sm btn-subtle" data-tray-action="clear">Clear All</button>` : ''}
       </div>
     `;
-  };
+  }
 
-  const renderResultsHtml = () => {
+  function renderBrowser() {
+    const body = $('#sfBrowserBody');
+    if (!body || !geoCore) return;
+
+    const qFilt = ui.browseFilter.trim().toLowerCase();
+
+    // LEVEL 1: ALL 250 COUNTRIES WITH CONTINENT FILTER + DRILL-DOWN TO NATIVE SUBDIVISIONS
+    if (ui.browseLevel === 'countries' || !ui.browseCc) {
+      const priority = ['IN', 'JP', 'US', 'GB', 'CA', 'AU', 'DE', 'FR', 'SG', 'AE', 'KR', 'BR'];
+      let list = geoCore.countries.filter((c) => ui.continent === 'All' || c.continent === ui.continent);
+      if (qFilt) list = list.filter((c) => c.name.toLowerCase().includes(qFilt) || c.cc.toLowerCase() === qFilt);
+
+      list = [...list].sort((a, b) => {
+        const sa = hasTarget(`country:${a.cc}`) ? 0 : 1;
+        const sb = hasTarget(`country:${b.cc}`) ? 0 : 1;
+        if (sa !== sb) return sa - sb;
+        const pa = priority.indexOf(a.cc);
+        const pb = priority.indexOf(b.cc);
+        if (pa >= 0 && pb >= 0) return pa - pb;
+        if (pa >= 0) return -1;
+        if (pb >= 0) return 1;
+        return a.name.localeCompare(b.name);
+      });
+
+      body.innerHTML = `
+        <div class="geo-browser-head">
+          <div class="geo-cont-bar">
+            ${CONTINENTS.map((cn) => `<button type="button" class="geo-mini-btn ${ui.continent === cn ? 'active' : ''}" data-cont="${cn}">${cn}</button>`).join('')}
+          </div>
+          <input id="sfBrowseFilter" class="input geo-filter-inp" type="search" value="${ui.browseFilter}" placeholder="Filter countries (${list.length})..."/>
+        </div>
+        <div class="geo-list" role="list">
+          ${list
+            .slice(0, 120)
+            .map((c) => {
+              const on = hasTarget(`country:${c.cc}`);
+              const subCount = query.targets.filter((t) => (t.kind === 'admin' || t.kind === 'city') && t.cc === c.cc).length;
+              return `
+                <div class="geo-row ${on ? 'selected' : subCount > 0 ? 'partial' : ''}" role="listitem">
+                  <button type="button" class="geo-row-toggle" data-toggle-cc="${c.cc}" aria-pressed="${on}">
+                    <span class="geo-check" aria-hidden="true">${on ? '✓' : subCount > 0 ? '•' : ''}</span>
+                    <span class="geo-row-name">${c.name} <small>${c.cc}</small></span>
+                  </button>
+                  ${
+                    c.adminCount > 0
+                      ? `<button type="button" class="geo-drill-btn" data-drill-cc="${c.cc}" title="Explore ${c.adminCount} ${c.adminLabel}s in ${c.name}">
+                          ${subCount > 0 ? `<b>${subCount}</b> · ` : ''}${c.adminCount} ${c.adminLabel}s ▸
+                        </button>`
+                      : ''
+                  }
+                </div>`;
+            })
+            .join('')}
+        </div>
+      `;
+      return;
+    }
+
+    const country = geoCore.countryByCc.get(ui.browseCc);
+    if (!country) return;
+
+    // LEVEL 2: NATIVE SUBDIVISIONS (States / Prefectures / Counties / Provinces / Emirates)
+    if (ui.browseLevel === 'admins' || !ui.browseAdminCode) {
+      let adms = geoCore.adminsByCc.get(country.cc) || [];
+      if (qFilt) adms = adms.filter((a) => a.name.toLowerCase().includes(qFilt) || a.code.toLowerCase() === qFilt);
+      const wholeOn = hasTarget(`country:${country.cc}`);
+
+      body.innerHTML = `
+        <div class="geo-browser-head">
+          <div class="row" style="justify-content:space-between;align-items:center;gap:6px">
+            <button type="button" class="geo-mini-btn" data-nav-back="countries">← All Countries</button>
+            <b style="font-size:12.5px">${country.name} · ${adms.length} ${country.adminLabel}s</b>
+            <button type="button" class="geo-mini-btn ${wholeOn ? 'active' : ''}" data-toggle-cc="${country.cc}">${wholeOn ? '✓ Whole Country' : '＋ Whole Country'}</button>
+          </div>
+          <input id="sfBrowseFilter" class="input geo-filter-inp" type="search" value="${ui.browseFilter}" placeholder="Filter ${country.adminLabel.toLowerCase()}s in ${country.name}..."/>
+        </div>
+        <div class="geo-list" role="list">
+          ${adms
+            .map((a) => {
+              const key = `admin:${a.cc}:${a.code}`;
+              const on = hasTarget(key);
+              const cityCnt = query.targets.filter((t) => t.kind === 'city' && t.cc === a.cc && t.stateCode === a.code).length;
+              return `
+                <div class="geo-row ${on ? 'selected' : cityCnt > 0 ? 'partial' : ''}" role="listitem">
+                  <button type="button" class="geo-row-toggle" data-toggle-adm="${a.cc}|${a.code}" aria-pressed="${on}">
+                    <span class="geo-check" aria-hidden="true">${on ? '✓' : cityCnt > 0 ? '•' : ''}</span>
+                    <span class="geo-row-name">${a.name}</span>
+                  </button>
+                  <button type="button" class="geo-drill-btn" data-drill-adm="${a.cc}|${a.code}" title="Explore ${country.childLabel}s inside ${a.name}">
+                    ${cityCnt > 0 ? `<b>${cityCnt}</b> · ` : ''}${country.childLabel}s ▸
+                  </button>
+                </div>`;
+            })
+            .join('')}
+        </div>
+      `;
+      return;
+    }
+
+    // LEVEL 3: DISTRICTS / CITIES / WARDS INSIDE THE CHOSEN STATE / PREFECTURE / COUNTY
+    const adm = geoCore.adminByKey.get(`${country.cc}:${ui.browseAdminCode}`);
+    const admName = adm?.name || ui.browseAdminCode;
+    const admKey = `admin:${country.cc}:${ui.browseAdminCode}`;
+    const admOn = hasTarget(admKey);
+    const rawCities = activeCityShard?.byState.get(ui.browseAdminCode) || [];
+    const cities = qFilt ? rawCities.filter((ct) => ct.name.toLowerCase().includes(qFilt)) : rawCities;
+
+    body.innerHTML = `
+      <div class="geo-browser-head">
+        <div class="row" style="justify-content:space-between;align-items:center;gap:6px">
+          <button type="button" class="geo-mini-btn" data-nav-back="admins">← ${country.name}</button>
+          <b style="font-size:12.5px">${admName} (${cities.length})</b>
+          <button type="button" class="geo-mini-btn ${admOn ? 'active' : ''}" data-toggle-adm="${country.cc}|${ui.browseAdminCode}">${admOn ? `✓ Whole ${country.adminLabel}` : `＋ Whole ${country.adminLabel}`}</button>
+        </div>
+        <input id="sfBrowseFilter" class="input geo-filter-inp" type="search" value="${ui.browseFilter}" placeholder="Filter ${country.childLabel.toLowerCase()}s in ${admName}..."/>
+      </div>
+      <div class="geo-list" role="list">
+        ${
+          cities.length === 0
+            ? `<div style="padding:14px;font-size:12px;color:var(--ink-mute)">No sub-cities listed for this ${country.adminLabel.toLowerCase()} — select the whole ${country.adminLabel.toLowerCase()} above or drop a pin on the 3D globe.</div>`
+            : cities
+                .slice(0, 180)
+                .map((ct) => {
+                  const key = `city:${ct.cc}:${ct.stateCode}:${ct.name}`;
+                  const on = hasTarget(key);
+                  return `
+                    <div class="geo-row ${on ? 'selected' : ''}" role="listitem">
+                      <button type="button" class="geo-row-toggle" data-toggle-city="${ct.cc}|${ct.stateCode}|${ct.name}|${ct.lat}|${ct.lon}|${ct.tz}" aria-pressed="${on}">
+                        <span class="geo-check" aria-hidden="true">${on ? '✓' : ''}</span>
+                        <span class="geo-row-name">${ct.name} <small>${ct.lat.toFixed(1)}°, ${ct.lon.toFixed(1)}°</small></span>
+                      </button>
+                    </div>`;
+                })
+                .join('')
+        }
+      </div>
+    `;
+  }
+
+  function renderTimePanel() {
+    const el = $('#sfTimeHost');
+    if (!el) return;
+    el.innerHTML = `
+      <div class="stack" style="gap:8px">
+        <div class="row" style="justify-content:space-between;align-items:center">
+          <span style="font-size:11px;font-weight:800;letter-spacing:0.06em;color:var(--ink-sec);text-transform:uppercase">Age Gap / Birth Date Window</span>
+          <div class="row" style="gap:4px">
+            <button type="button" class="btn btn-sm ${query.dateMode === 'gap' ? 'active' : ''}" data-sf-dmode="gap">Age Gap</button>
+            <button type="button" class="btn btn-sm ${query.dateMode === 'custom' ? 'active' : ''}" data-sf-dmode="custom">Date Range</button>
+          </div>
+        </div>
+        ${
+          query.dateMode === 'gap'
+            ? `
+          <div class="form-grid" style="grid-template-columns:repeat(2, minmax(120px, 1fr))">
+            <div class="field">
+              <label for="sfMinGap">Younger Bound (yrs)</label>
+              <input id="sfMinGap" class="input" type="number" min="-15" max="15" step="1" value="${query.minGap}"/>
+            </div>
+            <div class="field">
+              <label for="sfMaxGap">Older Bound (yrs)</label>
+              <input id="sfMaxGap" class="input" type="number" min="-15" max="15" step="1" value="${query.maxGap}"/>
+            </div>
+          </div>
+          <div class="row" style="gap:5px">
+            ${[
+              [-2, 2, '±2 yrs'],
+              [-4, 4, '±4 yrs'],
+              [-5, 0, '0–5y younger'],
+              [0, 5, '0–5y older'],
+              [-8, 8, '±8 yrs'],
+            ]
+              .map(([lo, hi, lbl]) => `<button type="button" class="btn btn-sm btn-subtle" data-gap-preset="${lo},${hi}">${lbl}</button>`)
+              .join('')}
+          </div>
+        `
+            : `
+          <div class="form-grid" style="grid-template-columns:repeat(2, minmax(130px, 1fr))">
+            <div class="field">
+              <label for="sfStartDate">Earliest Birth Date</label>
+              <input id="sfStartDate" class="input" type="date" value="${query.startDate}"/>
+            </div>
+            <div class="field">
+              <label for="sfEndDate">Latest Birth Date</label>
+              <input id="sfEndDate" class="input" type="date" value="${query.endDate}"/>
+            </div>
+          </div>
+        `
+        }
+      </div>
+
+      <div class="stack" style="gap:8px">
+        <span style="font-size:11px;font-weight:800;letter-spacing:0.06em;color:var(--ink-sec);text-transform:uppercase">Birth-Time Lagna Sweep</span>
+        <div class="field">
+          <label for="sfSlots">Daily Time-of-Birth Granularity</label>
+          <select id="sfSlots" class="input">
+            <option value="4" ${query.slotsPerDay === 4 ? 'selected' : ''}>4 times/day (every 6h · Fastest)</option>
+            <option value="6" ${query.slotsPerDay === 6 ? 'selected' : ''}>6 times/day (every 4h · Balanced)</option>
+            <option value="12" ${query.slotsPerDay === 12 ? 'selected' : ''}>12 Lagnas/day (every 2h · Full Ascendant Sweep)</option>
+          </select>
+        </div>
+        <div style="font-size:11.5px;color:var(--ink-mute)">
+          Sweeps rising Lagnas across every selected region in a background Rust WebAssembly worker.
+        </div>
+      </div>
+    `;
+  }
+
+  function renderResults() {
+    const outEl = $('#sfResultsHost');
+    if (!outEl) return;
+
+    if (query.targets.length === 0) {
+      outEl.innerHTML = `<section class="card" style="text-align:center;padding:24px 18px;color:var(--ink-sec)">Select at least one country, state/prefecture, district, or <b>Entire World</b> above to run the compatibility regression.</section>`;
+      return;
+    }
     if (state.loading && !state.result) {
-      return `<section class="card" style="text-align:center;padding:34px 18px"><div style="font-size:14px;font-weight:700">Running Rust WebAssembly compatibility sweep &amp; OLS regression...</div></section>`;
+      outEl.innerHTML = `<section class="card" style="text-align:center;padding:30px 18px"><div style="font-size:14px;font-weight:700">Running Rust WebAssembly compatibility sweep &amp; OLS regression...</div></section>`;
+      return;
     }
     if (state.error) {
-      return `<section class="card" style="border-color:var(--accent)"><b>Search failed:</b> ${state.error}</section>`;
+      outEl.innerHTML = `<section class="card" style="border-color:var(--accent)"><b>Search failed:</b> ${state.error}</section>`;
+      return;
     }
-    if (!state.result) return '';
+    if (!state.result) {
+      outEl.innerHTML = '';
+      return;
+    }
 
     const res = state.result;
     const {summary, regression, best, average, topMatches} = res;
@@ -241,8 +568,7 @@ function renderFinderTab(host, appState, actions) {
       .map((f) => `${f.beta >= 0 ? '+' : ''}${f.beta}·${f.short}`)
       .join(' ');
 
-    return `
-      <!-- STATUS STRIP -->
+    outEl.innerHTML = `
       <div class="finder-status-bar" role="status">
         <div class="row" style="gap:6px">
           <span class="badge badge-good">${res.engine} · ${res.elapsedMs} ms</span>
@@ -252,7 +578,6 @@ function renderFinderTab(host, appState, actions) {
         <span style="font-size:11.5px;color:var(--ink-mute)">Linear Fit R² = <b>${summary.rSquared.toFixed(3)}</b> · RMSE ${summary.rmse} pts</span>
       </div>
 
-      <!-- PREDICTED ABSOLUTE BEST vs AVERAGE BASELINE COMPARISON -->
       <div class="grid-2">
         <section class="card finder-hero-best" aria-label="Predicted Absolute Best Hypothetical Match">
           <div class="card-head">
@@ -337,7 +662,6 @@ function renderFinderTab(host, appState, actions) {
         </section>
       </div>
 
-      <!-- LINEAR REGRESSION MATHEMATICAL MODEL & DIAGNOSTICS -->
       <section class="card" aria-label="Multivariate Linear Regression Compatibility Model">
         <div class="card-head">
           <div>
@@ -375,15 +699,13 @@ function renderFinderTab(host, appState, actions) {
         </div>
       </section>
 
-      <!-- TOP 10 DIVERSE HYPOTHETICAL CANDIDATE PROFILES -->
       <section class="card" aria-label="Top Ranked Hypothetical Spouse Profiles">
         <div class="card-head">
           <div>
             <h3 class="card-title">Top ${topMatches.length} Diverse Hypothetical Profiles</h3>
-            <div class="card-subtitle">Separated across distinct birth dates &amp; regional Lagna windows; click any row to inspect its full 36-point Kundali &amp; Joint Life Timeline</div>
+            <div class="card-subtitle">Click any row to inspect its full 36-point Kundali &amp; Joint Life Timeline</div>
           </div>
         </div>
-
         <div class="table-wrap" tabindex="0" role="region" aria-label="Top Hypothetical Profiles">
           <table class="data-table stackable">
             <thead>
@@ -419,230 +741,294 @@ function renderFinderTab(host, appState, actions) {
         </div>
       </section>
     `;
-  };
-
-  host.innerHTML = `
-    <div class="stack">
-      <section class="card" aria-label="Hypothetical Spouse Discovery Filters">
-        <div class="card-head">
-          <div>
-            <h2 class="card-title">Hypothetical Spouse Compatibility Finder</h2>
-            <div class="card-subtitle">Adjust region, comfortable age gap or date window, and birth-time resolution — powered by Rust WebAssembly &amp; OLS Linear Regression</div>
-          </div>
-          <button type="button" id="sfRunBtn" class="btn btn-primary btn-sm">${state.loading ? 'Computing...' : 'Run Search'}</button>
-        </div>
-
-        <div class="stack" style="gap:14px">
-          <!-- Geographic Scope Selector -->
-          <div class="stack" style="gap:8px">
-            <div class="row" style="justify-content:space-between;align-items:center">
-              <span style="font-size:11px;font-weight:800;letter-spacing:0.06em;color:var(--ink-sec);text-transform:uppercase">1. Birth Region / Geography</span>
-              <div class="finder-scope-tabs" role="radiogroup" aria-label="Geographic Scope">
-                ${[
-                  ['world', 'Entire World'],
-                  ['countries', 'Countries'],
-                  ['state', 'Indian State'],
-                  ['city', 'District / City'],
-                  ['pin', 'Map Pin'],
-                ]
-                  .map(
-                    ([id, lbl]) => `<button type="button" class="btn btn-sm ${query.scope === id ? 'active' : ''}" data-sf-scope="${id}" aria-pressed="${query.scope === id}">${lbl}</button>`,
-                  )
-                  .join('')}
-              </div>
-            </div>
-            <div id="sfScopeHost">${renderScopeControls()}</div>
-          </div>
-
-          <!-- Age Gap / Date Range & Time Sweep -->
-          <div class="finder-time-grid">
-            <div class="stack" style="gap:8px">
-              <div class="row" style="justify-content:space-between;align-items:center">
-                <span style="font-size:11px;font-weight:800;letter-spacing:0.06em;color:var(--ink-sec);text-transform:uppercase">2. Age Gap / Birth Date Window</span>
-                <div class="row" style="gap:4px">
-                  <button type="button" class="btn btn-sm ${query.dateMode === 'gap' ? 'active' : ''}" data-sf-dmode="gap">Age Gap</button>
-                  <button type="button" class="btn btn-sm ${query.dateMode === 'custom' ? 'active' : ''}" data-sf-dmode="custom">Date Range</button>
-                </div>
-              </div>
-
-              ${
-                query.dateMode === 'gap'
-                  ? `
-                <div class="form-grid" style="grid-template-columns:repeat(2, minmax(120px, 1fr))">
-                  <div class="field">
-                    <label for="sfMinGap">Younger Bound (yrs, e.g. -5)</label>
-                    <input id="sfMinGap" class="input" type="number" min="-15" max="15" step="1" value="${query.minGap}"/>
-                  </div>
-                  <div class="field">
-                    <label for="sfMaxGap">Older Bound (yrs, e.g. +4)</label>
-                    <input id="sfMaxGap" class="input" type="number" min="-15" max="15" step="1" value="${query.maxGap}"/>
-                  </div>
-                </div>
-                <div class="row" style="gap:5px">
-                  ${[
-                    [-2, 2, '±2 yrs'],
-                    [-4, 4, '±4 yrs'],
-                    [-5, 0, '0–5y younger'],
-                    [0, 5, '0–5y older'],
-                    [-8, 8, '±8 yrs'],
-                  ]
-                    .map(([lo, hi, lbl]) => `<button type="button" class="btn btn-sm btn-subtle" data-gap-preset="${lo},${hi}">${lbl}</button>`)
-                    .join('')}
-                </div>
-              `
-                  : `
-                <div class="form-grid" style="grid-template-columns:repeat(2, minmax(130px, 1fr))">
-                  <div class="field">
-                    <label for="sfStartDate">Earliest Birth Date</label>
-                    <input id="sfStartDate" class="input" type="date" value="${query.startDate}"/>
-                  </div>
-                  <div class="field">
-                    <label for="sfEndDate">Latest Birth Date</label>
-                    <input id="sfEndDate" class="input" type="date" value="${query.endDate}"/>
-                  </div>
-                </div>
-              `
-              }
-            </div>
-
-            <div class="stack" style="gap:8px">
-              <span style="font-size:11px;font-weight:800;letter-spacing:0.06em;color:var(--ink-sec);text-transform:uppercase">3. Birth-Time Lagna Sweep</span>
-              <div class="field">
-                <label for="sfSlots">Daily Time-of-Birth Granularity</label>
-                <select id="sfSlots" class="input">
-                  <option value="4" ${query.slotsPerDay === 4 ? 'selected' : ''}>4 times/day (every 6h · Fastest)</option>
-                  <option value="6" ${query.slotsPerDay === 6 ? 'selected' : ''}>6 times/day (every 4h · Balanced)</option>
-                  <option value="12" ${query.slotsPerDay === 12 ? 'selected' : ''}>12 Lagnas/day (every 2h · Full Ascendant Sweep)</option>
-                </select>
-              </div>
-              <div style="font-size:11.5px;color:var(--ink-mute)">
-                Sweeps all rising Lagnas across each day in your selected regions without blocking the UI.
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div id="sfResultsHost" class="stack">${renderResultsHtml()}</div>
-    </div>
-  `;
-
-  // Mount interactive map pin picker when scope === 'pin'
-  if (query.scope === 'pin') {
-    const mapHost = host.querySelector('#sfMapHost');
-    if (mapHost) {
-      let pinSeq = 0;
-      createMapPicker(mapHost, {
-        lat: query.customPin.lat,
-        lon: query.customPin.lon,
-        zoom: 5,
-        onPick: async (lat, lon) => {
-          const seq = ++pinSeq;
-          const tz = estimateTimezone(lat, lon);
-          query.customPin = {name: `Pin (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)`, lat, lon, tz};
-          const lblEl = host.querySelector('#sfPinLabel');
-          if (lblEl) lblEl.textContent = `${query.customPin.name}`;
-          const rev = await reverseGeocode(lat, lon);
-          if (seq !== pinSeq) return;
-          query.customPin = {name: rev.name, lat, lon, tz: rev.tz};
-          if (lblEl) lblEl.textContent = `${rev.name} (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)`;
-          executeSearch();
-        },
-      });
-    }
   }
 
   async function executeSearch() {
+    if (query.targets.length === 0) {
+      state.result = null;
+      state.loading = false;
+      renderResults();
+      syncGlobe();
+      return;
+    }
     state.loading = true;
     state.error = null;
-    const btn = host.querySelector('#sfRunBtn');
+    const btn = $('#sfRunBtn');
     if (btn) btn.textContent = 'Computing...';
+    if (!state.result) renderResults();
     try {
       const res = await runHypotheticalSpouseSearch(profile, query);
-      if (res.stale) return;
+      if (res.stale || !host.isConnected) return;
       state.result = res;
       state.loading = false;
-      const resultsHost = host.querySelector('#sfResultsHost');
-      if (resultsHost && host.isConnected) {
-        resultsHost.innerHTML = renderResultsHtml();
-      }
-      if (btn && host.isConnected) btn.textContent = 'Run Search';
+      renderResults();
+      syncGlobe();
+      if (btn) btn.textContent = 'Run Search';
     } catch (err) {
       state.loading = false;
       state.error = err?.message || 'Unable to run search';
-      const resultsHost = host.querySelector('#sfResultsHost');
-      if (resultsHost && host.isConnected) {
-        resultsHost.innerHTML = renderResultsHtml();
-      }
-      if (btn && host.isConnected) btn.textContent = 'Run Search';
+      renderResults();
+      if (btn) btn.textContent = 'Run Search';
     }
   }
 
-  host.addEventListener('click', (e) => {
-    const scope = e.target.closest('[data-sf-scope]')?.dataset.sfScope;
-    if (scope && scope !== query.scope) {
-      query.scope = scope;
-      renderFinderTab(host, appState, actions);
+  function scheduleSearch() {
+    clearTimeout(searchDebounce);
+    searchDebounce = setTimeout(() => executeSearch(), 180);
+  }
+
+  // Global search dropdown handler (searches all 250 countries + 4,963 states/prefectures/counties + loaded shards!)
+  const globalSearchInput = $('#sfGlobalSearch');
+  const searchDrops = $('#sfSearchDrops');
+  const renderSearchDrops = () => {
+    const q = globalSearchInput.value.trim();
+    ui.globalSearch = q;
+    if (q.length < 2) {
+      searchDrops.hidden = true;
+      searchDrops.innerHTML = '';
+      return;
+    }
+    const items = searchGeoAtlas(q, {limit: 12});
+    if (!items.length) {
+      searchDrops.hidden = true;
+      return;
+    }
+    searchDrops.hidden = false;
+    searchDrops._items = items;
+    searchDrops.innerHTML = items
+      .map((it, idx) => {
+        const on = hasTarget(it.key);
+        return `
+          <button type="button" class="search-item" data-gsearch-idx="${idx}">
+            <span><b>${on ? '✓ ' : ''}${it.label}</b> <span style="color:var(--ink-mute);font-size:11px">· ${it.subtitle}</span></span>
+            <span class="badge ${on ? 'badge-good' : 'badge-mute'}">${on ? 'Selected' : '＋ Add'}</span>
+          </button>`;
+      })
+      .join('');
+  };
+  globalSearchInput.addEventListener('input', renderSearchDrops);
+
+  // SINGLE delegated event listener attached ONCE to host (ZERO listener stacking!)
+  host.addEventListener('click', async (e) => {
+    // 1. Search result click -> toggle item & fly 3D globe!
+    const gsIdx = e.target.closest('[data-gsearch-idx]')?.dataset.gsearchIdx;
+    if (gsIdx !== undefined) {
+      const it = searchDrops._items?.[Number(gsIdx)];
+      if (it) {
+        toggleTarget(it);
+        globe.flyTo(it.lat, it.lon, it.kind === 'country' ? 2.0 : 2.6);
+        if (it.kind === 'country') {
+          ui.browseLevel = 'admins';
+          ui.browseCc = it.cc;
+          ui.browseAdminCode = null;
+        }
+        renderSearchDrops();
+        renderBrowser();
+      }
+      return;
+    }
+
+    // 2. Selected tray pill removal or World/Clear buttons
+    const remKey = e.target.closest('[data-remove-key]')?.dataset.removeKey;
+    if (remKey) {
+      query.targets = query.targets.filter((t) => t.key !== remKey);
+      renderTray();
+      renderBrowser();
+      syncGlobe();
+      scheduleSearch();
+      return;
+    }
+
+    const trayAct = e.target.closest('[data-tray-action]')?.dataset.trayAction;
+    if (trayAct === 'world') {
+      query.targets = [{kind: 'world', key: 'world', label: 'Entire World'}];
+      ui.browseLevel = 'countries';
+      ui.browseCc = null;
+      ui.browseAdminCode = null;
+      globe.flyTo(20, 55, 1.05);
+      renderTray();
+      renderBrowser();
+      syncGlobe();
+      scheduleSearch();
+      return;
+    }
+    if (trayAct === 'clear') {
+      query.targets = [];
+      renderTray();
+      renderBrowser();
+      syncGlobe();
       executeSearch();
       return;
     }
 
+    // 3. Browser continent filter
+    const cont = e.target.closest('[data-cont]')?.dataset.cont;
+    if (cont) {
+      ui.continent = cont;
+      renderBrowser();
+      return;
+    }
+
+    // 4. Browser back navigation
+    const back = e.target.closest('[data-nav-back]')?.dataset.navBack;
+    if (back === 'countries') {
+      ui.browseLevel = 'countries';
+      ui.browseCc = null;
+      ui.browseAdminCode = null;
+      ui.browseFilter = '';
+      renderBrowser();
+      syncGlobe();
+      return;
+    }
+    if (back === 'admins') {
+      ui.browseLevel = 'admins';
+      ui.browseAdminCode = null;
+      ui.browseFilter = '';
+      renderBrowser();
+      syncGlobe();
+      return;
+    }
+
+    // 5. Toggle whole country
+    const tCc = e.target.closest('[data-toggle-cc]')?.dataset.toggleCc;
+    if (tCc && geoCore) {
+      const c = geoCore.countryByCc.get(tCc);
+      if (c) {
+        toggleTarget({
+          kind: 'country',
+          key: `country:${c.cc}`,
+          cc: c.cc,
+          name: c.name,
+          label: c.name,
+          lat: c.lat,
+          lon: c.lon,
+          tz: c.tz,
+        });
+        if (hasTarget(`country:${c.cc}`)) globe.flyTo(c.lat, c.lon, 2.0);
+        renderBrowser();
+      }
+      return;
+    }
+
+    // 6. Drill into country's native States / Prefectures / Counties
+    const dCc = e.target.closest('[data-drill-cc]')?.dataset.drillCc;
+    if (dCc && geoCore) {
+      const c = geoCore.countryByCc.get(dCc);
+      if (c) {
+        ui.browseLevel = 'admins';
+        ui.browseCc = c.cc;
+        ui.browseAdminCode = null;
+        ui.browseFilter = '';
+        globe.flyTo(c.lat, c.lon, c.cc === 'JP' || c.cc === 'GB' || c.cc === 'IN' ? 2.45 : 2.1);
+        renderBrowser();
+        syncGlobe();
+        // Preload this country's city/district shard silently in background!
+        loadCountryCities(c.cc).then((sh) => {
+          if (ui.browseCc === c.cc) activeCityShard = sh;
+        });
+      }
+      return;
+    }
+
+    // 7. Toggle native State / Prefecture / County
+    const tAdm = e.target.closest('[data-toggle-adm]')?.dataset.toggleAdm;
+    if (tAdm && geoCore) {
+      const [cc, code] = tAdm.split('|');
+      const adm = geoCore.adminByKey.get(`${cc}:${code}`);
+      if (adm) {
+        toggleTarget({
+          kind: 'admin',
+          key: `admin:${adm.cc}:${adm.code}`,
+          cc: adm.cc,
+          code: adm.code,
+          name: adm.name,
+          countryName: adm.countryName,
+          label: `${adm.name}, ${adm.countryName}`,
+          lat: adm.lat,
+          lon: adm.lon,
+          tz: adm.tz,
+        });
+        if (hasTarget(`admin:${adm.cc}:${adm.code}`)) globe.flyTo(adm.lat, adm.lon, 2.65);
+        renderBrowser();
+      }
+      return;
+    }
+
+    // 8. Drill into Districts / Cities inside a State / Prefecture / County
+    const dAdm = e.target.closest('[data-drill-adm]')?.dataset.drillAdm;
+    if (dAdm && geoCore) {
+      const [cc, code] = dAdm.split('|');
+      const adm = geoCore.adminByKey.get(`${cc}:${code}`);
+      ui.browseLevel = 'cities';
+      ui.browseCc = cc;
+      ui.browseAdminCode = code;
+      ui.browseFilter = '';
+      if (adm) globe.flyTo(adm.lat, adm.lon, 2.8);
+      activeCityShard = await loadCountryCities(cc);
+      renderBrowser();
+      syncGlobe();
+      return;
+    }
+
+    // 9. Toggle specific District / City
+    const tCity = e.target.closest('[data-toggle-city]')?.dataset.toggleCity;
+    if (tCity && geoCore) {
+      const [cc, stateCode, name, latS, lonS, tzS] = tCity.split('|');
+      const adm = geoCore.adminByKey.get(`${cc}:${stateCode}`);
+      const c = geoCore.countryByCc.get(cc);
+      const lat = Number(latS);
+      const lon = Number(lonS);
+      const tz = Number(tzS);
+      const label = adm ? `${name}, ${adm.name}, ${c?.name || cc}` : `${name}, ${c?.name || cc}`;
+      toggleTarget({
+        kind: 'city',
+        key: `city:${cc}:${stateCode}:${name}`,
+        cc,
+        stateCode,
+        name,
+        countryName: c?.name || cc,
+        label,
+        lat,
+        lon,
+        tz,
+      });
+      if (hasTarget(`city:${cc}:${stateCode}:${name}`)) globe.flyTo(lat, lon, 3.0);
+      renderBrowser();
+      return;
+    }
+
+    // 10. Age gap / date mode controls
     const dmode = e.target.closest('[data-sf-dmode]')?.dataset.sfDmode;
     if (dmode && dmode !== query.dateMode) {
       query.dateMode = dmode;
-      renderFinderTab(host, appState, actions);
+      renderTimePanel();
       return;
     }
-
-    const ctry = e.target.closest('[data-ctry-toggle]')?.dataset.ctryToggle;
-    if (ctry) {
-      if (query.countries.includes(ctry)) {
-        if (query.countries.length > 1) query.countries = query.countries.filter((x) => x !== ctry);
-      } else {
-        query.countries = [...query.countries, ctry];
-      }
-      renderFinderTab(host, appState, actions);
-      executeSearch();
-      return;
-    }
-
-    const cPreset = e.target.closest('[data-ctry-preset]')?.dataset.ctryPreset;
-    if (cPreset) {
-      query.countries = cPreset === 'all' ? countries.map((c) => c.country) : ['India', 'USA', 'UK', 'Canada', 'Australia', 'UAE', 'Singapore'];
-      renderFinderTab(host, appState, actions);
-      executeSearch();
-      return;
-    }
-
-    const cityId = e.target.closest('[data-city-pick]')?.dataset.cityPick;
-    if (cityId) {
-      query.cityId = cityId;
-      renderFinderTab(host, appState, actions);
-      executeSearch();
-      return;
-    }
-
     const gPreset = e.target.closest('[data-gap-preset]')?.dataset.gapPreset;
     if (gPreset) {
       const [lo, hi] = gPreset.split(',').map(Number);
       query.minGap = lo;
       query.maxGap = hi;
-      renderFinderTab(host, appState, actions);
-      executeSearch();
+      renderTimePanel();
+      scheduleSearch();
       return;
     }
 
+    // 11. Simulate discovered match in full Partner Analysis
     const simKind = e.target.closest('[data-sim-kind]')?.dataset.simKind;
     if (simKind && state.result) {
       const cand = simKind === 'best' ? state.result.best : state.result.average;
+      globe.destroy();
       actions.simulateHypotheticalSpouse(cand.birthPayload);
       return;
     }
-
     const simIdx = e.target.closest('[data-sim-idx]')?.dataset.simIdx;
     if (simIdx !== undefined && state.result) {
       const cand = state.result.topMatches[Number(simIdx)];
-      if (cand) actions.simulateHypotheticalSpouse(cand.birthPayload);
+      if (cand) {
+        globe.destroy();
+        actions.simulateHypotheticalSpouse(cand.birthPayload);
+      }
       return;
     }
 
@@ -651,49 +1037,47 @@ function renderFinderTab(host, appState, actions) {
     }
   });
 
+  host.addEventListener('input', (e) => {
+    if (e.target.id === 'sfBrowseFilter') {
+      ui.browseFilter = e.target.value;
+      const caret = e.target.selectionStart;
+      renderBrowser();
+      const inp = $('#sfBrowseFilter');
+      if (inp) {
+        inp.focus();
+        try { inp.setSelectionRange(caret, caret); } catch {}
+      }
+    }
+  });
+
   host.addEventListener('change', (e) => {
     const t = e.target;
-    if (t.id === 'sfStateSelect') {
-      query.state = t.value;
-      executeSearch();
-    } else if (t.id === 'sfMinGap') {
-      query.minGap = Number(t.value);
-      executeSearch();
-    } else if (t.id === 'sfMaxGap') {
-      query.maxGap = Number(t.value);
-      executeSearch();
-    } else if (t.id === 'sfStartDate') {
-      query.startDate = t.value;
-      executeSearch();
-    } else if (t.id === 'sfEndDate') {
-      query.endDate = t.value;
-      executeSearch();
-    } else if (t.id === 'sfSlots') {
-      query.slotsPerDay = Number(t.value);
+    if (t.id === 'sfMinGap') { query.minGap = Number(t.value); scheduleSearch(); }
+    else if (t.id === 'sfMaxGap') { query.maxGap = Number(t.value); scheduleSearch(); }
+    else if (t.id === 'sfStartDate') { query.startDate = t.value; scheduleSearch(); }
+    else if (t.id === 'sfEndDate') { query.endDate = t.value; scheduleSearch(); }
+    else if (t.id === 'sfSlots') { query.slotsPerDay = Number(t.value); scheduleSearch(); }
+  });
+
+  // Initial render + load open geo atlas
+  renderTray();
+  renderTimePanel();
+  renderResults();
+  syncGlobe();
+
+  loadGeoCore().then(async (core) => {
+    geoCore = core;
+    if (ui.browseCc) {
+      activeCityShard = await loadCountryCities(ui.browseCc);
+    }
+    renderBrowser();
+    syncGlobe();
+    if (!state.result && !state.loading && query.targets.length > 0) {
       executeSearch();
     }
   });
 
-  const citySearch = host.querySelector('#sfCitySearch');
-  if (citySearch) {
-    citySearch.addEventListener('input', () => {
-      query.cityFilter = citySearch.value;
-      const grid = host.querySelector('.finder-chip-grid');
-      if (grid) {
-        const filtered = searchLocalPlaces(query.cityFilter, 18);
-        grid.innerHTML = filtered
-          .map(
-            (p) => `<button type="button" class="finder-chip ${p.id === query.cityId ? 'active' : ''}" data-city-pick="${p.id}">${p.name}</button>`,
-          )
-          .join('');
-      }
-    });
-  }
-
-  // Run automatically on first open so users get immediate Rust WASM regression insights!
-  if (!state.result && !state.loading) {
-    executeSearch();
-  }
+  return globe;
 }
 
 function renderAnalysisTab(host, appState, actions) {
@@ -729,9 +1113,9 @@ function renderAnalysisTab(host, appState, actions) {
         </section>
 
         <details class="hypo-lab-disclosure">
-          <summary>Advanced · Explore hypothetical match windows (experimental)</summary>
+          <summary>Advanced · Explore hypothetical match windows (3D Globe + WASM lab)</summary>
           <div class="hypo-lab-body">
-            <span>Run a Rust WebAssembly + linear regression sweep across age gaps and regions to inspect hypothetical best and average birth windows for your chart.</span>
+            <span>Spin a 3D globe to pick countries, states, prefectures, or districts and run a Rust WASM + linear regression sweep for hypothetical best and average matches.</span>
             <button type="button" class="btn btn-sm" id="spOpenFinder">Open Hypothetical Lab</button>
           </div>
         </details>
@@ -798,7 +1182,7 @@ function renderAnalysisTab(host, appState, actions) {
           ? `<div class="daily-banner">
               <span><b>Hypothetical Simulation:</b> Viewing discovered profile <b>${spouseProfile.birth.name}</b> (${spouseProfile.birth.date} ${spouseProfile.birth.time}, ${spouseProfile.birth.placeName}).</span>
               <div class="row" style="gap:6px">
-                <button type="button" class="btn btn-sm" id="spBackFinder">← Back to Finder</button>
+                <button type="button" class="btn btn-sm" id="spBackFinder">← Back to Lab</button>
                 <button type="button" class="btn btn-primary btn-sm" id="spSaveSim">Save as Partner</button>
               </div>
             </div>`
@@ -942,7 +1326,7 @@ function renderAnalysisTab(host, appState, actions) {
       </section>
 
       <details class="hypo-lab-disclosure">
-        <summary>Advanced · Hypothetical match lab (WASM + linear regression)</summary>
+        <summary>Advanced · Hypothetical match lab (3D Globe + WASM linear regression)</summary>
         <div class="hypo-lab-body">
           <span>Compare hypothetical partner birth dates, times, and regions statistically against your natal chart.</span>
           <button type="button" class="btn btn-sm" id="spOpenFinderBottom">Open Hypothetical Lab</button>
@@ -980,16 +1364,19 @@ export function renderSpouseView(container, appState, actions) {
         <div class="hypo-lab-bar">
           <div class="row" style="gap:8px;align-items:center">
             <button type="button" class="btn btn-sm" id="spReturnPartner">← Back to Partner</button>
-            <span style="font-size:12px;color:var(--ink-mute)">Experimental Lab · Hypothetical Compatibility Explorer</span>
+            <span style="font-size:12px;color:var(--ink-mute)">Experimental Lab · 3D Globe &amp; Hypothetical Compatibility Explorer</span>
           </div>
           <button type="button" class="btn btn-sm" id="spTopEnterPartner">Enter Real Partner</button>
         </div>
         <div id="spSubHost"></div>
       </div>
     `;
-    container.querySelector('#spReturnPartner').addEventListener('click', () => actions.setSpouseTab('analysis'));
+    const globe = mountFinderTab(container.querySelector('#spSubHost'), appState, actions);
+    container.querySelector('#spReturnPartner').addEventListener('click', () => {
+      globe.destroy();
+      actions.setSpouseTab('analysis');
+    });
     container.querySelector('#spTopEnterPartner').addEventListener('click', () => actions.openSpouseModal());
-    renderFinderTab(container.querySelector('#spSubHost'), appState, actions);
     return;
   }
 
