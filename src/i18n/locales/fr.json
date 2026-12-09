@@ -128,7 +128,20 @@
     "combo.protectDim": "Protéger",
     "combo.lensRashiNak": "Signe × Étoile (36)",
     "combo.lensRashiDasha": "Signe × Dasha (108)",
-    "combo.lensNak5d": "27 Étoiles × 5D"
+    "combo.lensNak5d": "27 Étoiles × 5D",
+    "ob.collectiveBadge": "Sans données de naissance",
+    "ob.collectiveTitle": "Explorer la Matrice Collective Rashi × Nakshatra × Dasha",
+    "ob.collectiveSub": "Consultez en plein écran la météo céleste des 36 cohortes Rashi×Étoile, 108 Dashas et régions du monde sans créer de profil.",
+    "ob.collectiveBtn": "Ouvrir en Plein Écran →",
+    "combo.backToChart": "← Mon Thème Natal",
+    "combo.createMyChart": "+ Créer Mon Thème Natal",
+    "combo.skyWheelTitle": "Roue Collective Gochara (12 Rashis)",
+    "combo.skyWheelSub": "Transits au lever du soleil — cliquez sur un Rashi",
+    "combo.radarTitle": "Profil 5 Dimensions",
+    "combo.trendTitle": "Trajectoire de Période",
+    "combo.trendDaySub": "7 prochains levers · creux Chandrashtama et pics",
+    "combo.trendMonthSub": "Courbe mensuelle · 15 levers du soleil",
+    "combo.trendYearSub": "Courbe 12 mois · Guru, Shani et cycles"
   },
   "astro": {
     "grahas": [

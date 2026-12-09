@@ -121,7 +121,20 @@
     "combo.protectDim": "સંભાળ",
     "combo.lensRashiNak": "રાશિ × નક્ષત્ર (36)",
     "combo.lensRashiDasha": "રાશિ × દશા (108)",
-    "combo.lensNak5d": "27 નક્ષત્ર × 5"
+    "combo.lensNak5d": "27 નક્ષત્ર × 5",
+    "ob.collectiveBadge": "જન્મ વિગત જરૂરી નથી",
+    "ob.collectiveTitle": "આજનું સામૂહિક રાશિ × નક્ષત્ર × દશા મેટ્રિક્સ જુઓ",
+    "ob.collectiveSub": "જન્મકુંડળી વગર તમામ 36 રાશિ×નક્ષત્ર જૂથો, 108 દશા યોગ અને વૈશ્વિક પ્રદેશો ફુલ-સ્ક્રીનમાં જુઓ.",
+    "ob.collectiveBtn": "ફુલ-સ્ક્રીન મેટ્રિક્સ →",
+    "combo.backToChart": "← મારી કુંડળી",
+    "combo.createMyChart": "+ મારી કુંડળી બનાવો",
+    "combo.skyWheelTitle": "12-રાશિ સામૂહિક ગોચર ચક્ર",
+    "combo.skyWheelSub": "સૂર્યોદય ગ્રહો અને રાશિ સ્કોર — રાશિ પર ક્લિક કરો",
+    "combo.radarTitle": "5-પરિમાણ આકાર",
+    "combo.trendTitle": "સમયગાળાનો પ્રવાહ",
+    "combo.trendDaySub": "આગામી 7 સૂર્યોદય · ચંદ્રાષ્ટમ અને શ્રેષ્ઠ દિવસો",
+    "combo.trendMonthSub": "માસિક પ્રવાહ · 15 સૂર્યોદય નમૂનાઓ",
+    "combo.trendYearSub": "12-માસિક પ્રવાહ · ગુરુ, શનિ અસર"
   },
   "astro": {
     "grahas": [

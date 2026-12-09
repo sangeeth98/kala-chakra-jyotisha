@@ -11,8 +11,8 @@ export const SHORTCUT_GROUPS = [
       {keys: ['3'], label: 'Vedic Calendar Almanac'},
       {keys: ['4'], label: 'Vimshottari Dashas & Dimensions'},
       {keys: ['5'], label: 'Partner & Joint Life Analysis'},
-      {keys: ['6'], label: 'Collective Rashi × Nakshatra × Dasha Matrix'},
-      {keys: ['Esc'], label: 'Close drawer & return to 3D Stage'},
+      {keys: ['6'], label: 'Full-Screen Collective Rashi × Nakshatra × Dasha Matrix'},
+      {keys: ['Esc'], label: 'Close drawer or exit full-screen matrix'},
     ],
   },
   {

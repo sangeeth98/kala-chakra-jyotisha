@@ -117,7 +117,20 @@
     "combo.protectDim": "रक्षा",
     "combo.lensRashiNak": "राशि × नक्षत्रम् (36)",
     "combo.lensRashiDasha": "राशि × दशा (108)",
-    "combo.lensNak5d": "27 नक्षत्राणि × 5"
+    "combo.lensNak5d": "27 नक्षत्राणि × 5",
+    "ob.collectiveBadge": "जन्मविवरणं नावश्यकम्",
+    "ob.collectiveTitle": "अद्यतनं सामूहिकं राशि × नक्षत्र × दशा चक्रं पश्यतु",
+    "ob.collectiveSub": "जन्मकुण्डलीं विना ३६ राशि×नक्षत्रवर्गान् १०८ दशासंयोगान् च पूर्णपटले निरीक्षताम्।",
+    "ob.collectiveBtn": "पूर्णपटलचक्रम् →",
+    "combo.backToChart": "← मम कुण्डली",
+    "combo.createMyChart": "+ मम कुण्डली रचना",
+    "combo.skyWheelTitle": "द्वादशराशि-गोचरचक्रम्",
+    "combo.skyWheelSub": "सूर्योदयग्रहाः राशिमानं च — राशिं चिनुत",
+    "combo.radarTitle": "पञ्चायाम-आकृतिः",
+    "combo.trendTitle": "कालप्रवाहरेखा",
+    "combo.trendDaySub": "आगामिसप्तदिनानि · चन्द्राष्टमं शुभदिनानि च",
+    "combo.trendMonthSub": "मासप्रवाहः · १५ सूर्योदयबिन्दवः",
+    "combo.trendYearSub": "द्वादशमासप्रवाहः · गुरुशनिगतिः"
   },
   "astro": {
     "grahas": [

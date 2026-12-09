@@ -1742,9 +1742,41 @@ details.astro-details summary { cursor: pointer; font-size: 12.5px; font-weight:
 .onboard-main {
   flex: 1;
   display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 22px max(14px, env(safe-area-inset-right, 0px)) 36px max(14px, env(safe-area-inset-left, 0px));
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 20px max(14px, env(safe-area-inset-right, 0px)) 36px max(14px, env(safe-area-inset-left, 0px));
+}
+.onboard-collective-cta {
+  inline-size: min(760px, 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  border-inline-start: 4px solid var(--accent);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
+}
+.onboard-collective-copy {
+  flex: 1;
+  min-inline-size: 240px;
+}
+.onboard-collective-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--ink);
+  margin: 4px 0 3px;
+}
+.onboard-collective-sub {
+  font-size: 12.2px;
+  color: var(--ink-sec);
+  line-height: 1.45;
+  margin: 0;
 }
 .onboard-card {
   inline-size: min(760px, 100%);
@@ -2800,6 +2832,19 @@ kbd {
 
 .combo-radar-care { border-inline-start: 4px solid var(--accent); }
 .combo-radar-peak { border-inline-start: 4px solid var(--good); }
+.combo-radar-care .card-head,
+.combo-radar-peak .card-head {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.combo-radar-care .card-head > div,
+.combo-radar-peak .card-head > div {
+  min-inline-size: 0;
+}
+.combo-radar-care .card-head > .badge,
+.combo-radar-peak .card-head > .badge {
+  flex-shrink: 0;
+}
 .combo-radar-item {
   width: 100%;
   display: flex;
@@ -2849,18 +2894,117 @@ kbd {
   color: var(--ink-sec);
 }
 
+/* ============================================================================
+   DEDICATED FULL-SCREEN COLLECTIVE MATRIX STUDIO SHELL (ZERO PERSONAL CHROME)
+   ============================================================================ */
+.combos-fullscreen-shell {
+  min-block-size: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-page);
+  color: var(--ink);
+}
+.combos-fs-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--bg-bar);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+  padding: max(10px, env(safe-area-inset-top, 0px)) max(18px, env(safe-area-inset-right, 0px)) 10px max(18px, env(safe-area-inset-left, 0px));
+}
+.combos-fs-inner {
+  max-inline-size: 1680px;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.combos-fs-main {
+  flex: 1;
+  inline-size: 100%;
+  max-inline-size: 1680px;
+  margin-inline: auto;
+  padding: 16px max(18px, env(safe-area-inset-right, 0px)) 36px max(18px, env(safe-area-inset-left, 0px));
+}
+@media (max-width: 640px) {
+  .combos-fs-main { padding: 12px 10px 28px; }
+  .combos-fs-header { padding: max(8px, env(safe-area-inset-top, 0px)) 10px 8px; }
+}
+
+/* 3-Column Full-Screen Overview Strip: Care Radar | 12-Rashi Sky Wheel | Peak Radar */
+.combo-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 348px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+@media (max-width: 1180px) {
+  .combo-overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .combo-wheel-card {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+}
+@media (max-width: 720px) {
+  .combo-overview-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.combo-wheel-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.combo-wheel-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  padding-top: 2px;
+}
+.combo-wheel-svg {
+  inline-size: min(304px, 100%);
+  block-size: auto;
+  display: block;
+  overflow: visible;
+}
+.combo-wheel-wedge {
+  cursor: pointer;
+  transition: opacity 120ms ease;
+}
+.combo-wheel-wedge:hover path:first-of-type {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.combo-wheel-wedge:focus-visible {
+  outline: none;
+}
+.combo-wheel-wedge:focus-visible path:first-of-type {
+  stroke: var(--accent);
+  stroke-width: 2.6;
+}
+
 .combo-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1.38fr) minmax(300px, 0.92fr);
+  grid-template-columns: minmax(0, 1.48fr) minmax(348px, 0.92fr);
   gap: 14px;
   align-items: start;
 }
-@media (max-width: 1020px) {
+@media (max-width: 1080px) {
   .combo-workspace { grid-template-columns: 1fr; }
 }
 .combo-inspector {
   position: sticky;
-  top: 12px;
+  top: 72px;
+}
+@media (max-width: 1080px) {
+  .combo-inspector { position: static; }
 }
 
 .combo-dim-bar {
@@ -2884,23 +3028,34 @@ kbd {
 }
 .combo-rn-row {
   display: grid;
-  grid-template-columns: 128px minmax(0, 1fr);
+  grid-template-columns: 142px minmax(0, 1fr);
   gap: 7px;
   align-items: stretch;
 }
-@media (max-width: 620px) {
+@media (max-width: 640px) {
   .combo-rn-row { grid-template-columns: 1fr; gap: 4px; }
 }
 .combo-rn-rashi {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 5px 8px;
+  align-items: flex-start;
+  padding: 6px 9px;
   border-radius: 8px;
   background: var(--bg-subtle);
   border: 1px solid var(--border);
+  color: var(--ink);
+  font-family: inherit;
   font-size: 12px;
+  text-align: start;
+  cursor: pointer;
   min-inline-size: 0;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.combo-rn-rashi:hover,
+.combo-rn-row.rashi-active .combo-rn-rashi {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 .combo-rn-rsub {
   display: flex;
@@ -2909,6 +3064,7 @@ kbd {
   font-size: 10px;
   color: var(--ink-mute);
   margin-top: 2px;
+  max-inline-size: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2934,7 +3090,7 @@ kbd {
 .combo-rn-cell {
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 6px 8px;
+  padding: 6px 8px 5px;
   color: var(--ink);
   font-family: inherit;
   text-align: start;
@@ -2950,10 +3106,6 @@ kbd {
 .combo-rn-cell.selected {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-soft);
-}
-.combo-rn-cell.is-user {
-  outline: 1.5px solid var(--gold);
-  outline-offset: -2px;
 }
 .combo-cell-head {
   display: flex;
@@ -2983,6 +3135,58 @@ kbd {
   color: var(--ink-sec);
   white-space: nowrap;
   overflow: hidden;
+}
+/* 5-Segment Purushartha Micro-Bars inside each 36-cell tile */
+.combo-microbars {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  margin-top: 2px;
+}
+.combo-mb-track {
+  display: block;
+  block-size: 3.5px;
+  border-radius: 99px;
+  background: var(--border);
+  overflow: hidden;
+}
+.combo-mb-fill {
+  display: block;
+  block-size: 100%;
+  border-radius: 99px;
+}
+
+/* Inspector: 5-Axis Pentagon Radar + Gauges Split & Trajectory Sparkline */
+.combo-dims-visual {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 12px;
+  flex-wrap: wrap;
+}
+.combo-radar-box {
+  flex: 0 0 156px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.combo-radar-svg {
+  inline-size: 156px;
+  block-size: auto;
+  display: block;
+  overflow: visible;
+}
+.combo-traj-box {
+  padding: 9px 10px 6px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  margin-bottom: 10px;
+}
+.combo-traj-svg {
+  inline-size: 100%;
+  block-size: auto;
+  display: block;
 }
 
 .combo-hm-table {

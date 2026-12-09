@@ -26,7 +26,7 @@ import {
   setLanguage,
   t,
 } from './i18n/index.js';
-import {createBirthModal, wireLightDismiss} from './ui/birth-modal.js';
+import {createBirthModal} from './ui/birth-modal.js';
 import {createChronoOdometer} from './ui/chrono-odometer.js';
 import {createCockpit} from './ui/cockpit.js';
 import {computeDailyVerdict, createDailyModal} from './ui/daily-modal.js';
@@ -87,7 +87,8 @@ function bootApp() {
   let settings = store.settings;
   let preferredDesktopLayout = store.preferredDesktopLayout || 'cockpit';
   let seekerFreq = store.seekerFreq || 'life';
-  let activeTab = store.activeTab || 'observatory';
+  let activeTab = store.activeTab && store.activeTab !== 'combos' ? store.activeTab : 'observatory';
+  let combosFullscreen = false;
 
   const getActiveRecord = () => profiles.find((p) => p.id === activeProfileId) || profiles[0] || null;
 
@@ -202,6 +203,7 @@ function bootApp() {
       activeProfileId = res.saved.id;
       simulatedSpouseBirth = null;
       spouseTab = 'analysis';
+      combosFullscreen = false;
       hydrateActiveProfile(true);
       persist();
       renderAll();
@@ -213,36 +215,44 @@ function bootApp() {
       actions.openHelpModal();
     },
     onOpenCombos() {
-      openCombosDialog();
+      actions.openCombosFullscreen();
     },
   });
 
-  // Standalone profile-free modal so visitors on Onboarding can explore Collective Rashi × Nakshatra × Dasha Matrix!
-  const combosDlg = document.createElement('dialog');
-  combosDlg.className = 'modal wide';
-  combosDlg.setAttribute('closedby', 'any');
-  combosDlg.innerHTML = `
-    <div class="modal-head">
-      <div>
-        <h2 id="cmDlgTitle" style="font-size:17px;font-weight:800"></h2>
-        <div id="cmDlgSub" class="card-subtitle"></div>
+  // 0b. Dedicated Full-Screen Collective Matrix Studio Shell (100% profile-free, zero personal chrome)
+  const combosShell = document.createElement('div');
+  combosShell.id = 'combosShell';
+  combosShell.className = 'combos-fullscreen-shell';
+  combosShell.hidden = true;
+  combosShell.innerHTML = `
+    <header class="combos-fs-header">
+      <div class="combos-fs-inner">
+        <div class="row" style="gap:10px;align-items:center">
+          <span class="brand-mark" aria-hidden="true">${BRAND_WHEEL_SVG}</span>
+          <div>
+            <div id="fsCombosTitle" class="brand-title">${t('app.title')} · ${t('nav.combos')}</div>
+            <div id="fsCombosSub" class="card-subtitle">${t('drawer.combos.sub')}</div>
+          </div>
+        </div>
+        <div class="row" style="gap:6px;align-items:center">
+          <button type="button" id="fsCombosBackBtn" class="btn btn-sm btn-primary" data-kbd="Esc" data-kbd-pos="bottom" aria-keyshortcuts="Escape">${t('combo.createMyChart')}</button>
+          <div id="fsCombosLangHost"></div>
+          <button type="button" id="fsCombosThemeBtn" class="btn btn-sm" data-kbd="M" data-kbd-pos="bottom" aria-keyshortcuts="m">Auto</button>
+          <button type="button" id="fsCombosHelpBtn" class="btn btn-sm" data-kbd="?" data-kbd-pos="bottom" aria-keyshortcuts="?">${t('btn.guide')}</button>
+        </div>
       </div>
-      <button type="button" class="btn btn-sm" id="cmDlgClose">✕ Close</button>
-    </div>
-    <div id="cmDlgBody" class="modal-body"></div>
+    </header>
+    <main id="combosMainHost" class="combos-fs-main"></main>
   `;
-  document.body.appendChild(combosDlg);
-  wireLightDismiss(combosDlg);
-  combosDlg.querySelector('#cmDlgClose').addEventListener('click', () => combosDlg.close());
-  combosDlg.addEventListener('close', () => { combosDlg.querySelector('#cmDlgBody').replaceChildren(); });
+  root.appendChild(combosShell);
 
-  function openCombosDialog() {
-    combosDlg.querySelector('#cmDlgTitle').textContent = t('drawer.combos.title');
-    combosDlg.querySelector('#cmDlgSub').textContent = t('drawer.combos.sub');
-    combosDlg.querySelector('#cmDlgClose').textContent = `✕ ${t('btn.close')}`;
-    renderCombosView(combosDlg.querySelector('#cmDlgBody'), {}, actions);
-    if (!combosDlg.open) combosDlg.showModal();
-  }
+  const fsCombosLangPicker = createLanguagePicker(combosShell.querySelector('#fsCombosLangHost'), {
+    buttonClass: 'btn btn-sm',
+    showKbd: true,
+  });
+  combosShell.querySelector('#fsCombosBackBtn').addEventListener('click', () => actions.closeCombosFullscreen());
+  combosShell.querySelector('#fsCombosThemeBtn').addEventListener('click', () => actions.cycleTheme());
+  combosShell.querySelector('#fsCombosHelpBtn').addEventListener('click', () => actions.openHelpModal());
 
   // 1. Mobile & Reader Shell
   const readerEl = document.createElement('div');
@@ -442,6 +452,28 @@ function bootApp() {
   }
 
   function renderAll() {
+    if (combosFullscreen) {
+      stopPlayback();
+      cancelWarp();
+      document.body.classList.remove('cockpit-locked');
+      onboarding.hide();
+      cockpit.el.hidden = true;
+      readerEl.hidden = true;
+      combosShell.hidden = false;
+      combosShell.querySelector('#fsCombosTitle').textContent = `${t('app.title')} · ${t('nav.combos')}`;
+      combosShell.querySelector('#fsCombosSub').textContent = t('drawer.combos.sub');
+      combosShell.querySelector('#fsCombosBackBtn').textContent = profile
+        ? t('combo.backToChart')
+        : t('combo.createMyChart');
+      combosShell.querySelector('#fsCombosThemeBtn').textContent = themeLabel();
+      combosShell.querySelector('#fsCombosHelpBtn').textContent = t('btn.guide');
+      fsCombosLangPicker.update();
+      renderCombosView(combosShell.querySelector('#combosMainHost'));
+      return;
+    }
+
+    combosShell.hidden = true;
+
     if (!profile) {
       stopPlayback();
       cancelWarp();
@@ -471,7 +503,6 @@ function bootApp() {
       else if (activeTab === 'calendar') renderCalendarView(host, appState, actions);
       else if (activeTab === 'dashas') renderDashasView(host, appState, actions);
       else if (activeTab === 'spouse') renderSpouseView(host, appState, actions);
-      else if (activeTab === 'combos') renderCombosView(host, appState, actions);
     }
   }
 
@@ -716,6 +747,19 @@ function bootApp() {
       renderAll();
       if (mode === 'reader') window.scrollTo({top: 0, behavior: 'instant'});
     },
+    openCombosFullscreen() {
+      stopPlayback();
+      cancelWarp();
+      combosFullscreen = true;
+      renderAll();
+      window.scrollTo({top: 0, behavior: 'instant'});
+    },
+    closeCombosFullscreen() {
+      combosFullscreen = false;
+      if (activeTab === 'combos') activeTab = 'observatory';
+      renderAll();
+      window.scrollTo({top: 0, behavior: 'instant'});
+    },
   };
 
   // 2. Large-Screen Gamified Cockpit Shell
@@ -798,6 +842,10 @@ function bootApp() {
   readerEl.addEventListener('click', (e) => {
     const nav = e.target.closest('[data-nav]')?.dataset.nav;
     if (nav) {
+      if (nav === 'combos') {
+        actions.openCombosFullscreen();
+        return;
+      }
       activeTab = nav;
       persist();
       renderAll();
@@ -837,12 +885,10 @@ function bootApp() {
   mqLarge.addEventListener('change', () => renderAll());
   onThemeChange(() => {
     onboarding.refreshTheme();
-    if (combosDlg.open) openCombosDialog();
     renderAll();
   });
   onLangChange(() => {
     onboarding.refreshLang();
-    if (combosDlg.open) openCombosDialog();
     renderAll();
   });
 
@@ -857,16 +903,65 @@ function bootApp() {
   };
 
   addEventListener('keydown', (e) => {
-    if (!profile) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return; // Never override browser shortcuts!
-    if (birthModal.dialog.open || helpModal.dialog.open || dailyModal.dialog.open || combosDlg.open) return;
+    if (birthModal.dialog.open || helpModal.dialog.open || dailyModal.dialog.open) return;
     if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName) || e.target.isContentEditable) return;
 
     const k = e.key;
     const kl = k.toLowerCase();
 
-    // 1–5: Views (0 / Escape closes drawer back to 3D Stage)
+    // Full-Screen Collective Matrix shortcuts (works both with and without a birth profile!)
+    if (combosFullscreen) {
+      if (k === 'Escape' || k === '0' || k === '1') {
+        actions.closeCombosFullscreen();
+        e.preventDefault();
+        return;
+      }
+      if (k === '?' || (e.shiftKey && k === '/')) {
+        helpModal.open();
+        e.preventDefault();
+        return;
+      }
+      if (kl === 'm') {
+        actions.cycleTheme();
+        e.preventDefault();
+        return;
+      }
+      if (kl === 'w') {
+        fsCombosLangPicker.toggle();
+        e.preventDefault();
+        return;
+      }
+      if (profile && VIEW_KEYS[k] && k !== '6') {
+        const [ckName, tabName] = VIEW_KEYS[k];
+        combosFullscreen = false;
+        if (isCockpitActive()) cockpit.setDrawer(ckName);
+        else {
+          activeTab = tabName;
+          persist();
+        }
+        renderAll();
+        e.preventDefault();
+      }
+      return;
+    }
+
+    // First-Visit Onboarding shortcuts (no profile yet)
+    if (!profile) {
+      if (k === '6') { actions.openCombosFullscreen(); e.preventDefault(); return; }
+      if (k === '?' || (e.shiftKey && k === '/')) { helpModal.open(); e.preventDefault(); return; }
+      if (kl === 'm') { actions.cycleTheme(); e.preventDefault(); return; }
+      if (kl === 'w') { onboarding.langPicker.toggle(); e.preventDefault(); return; }
+      return;
+    }
+
+    // 1–6: Views (Key 6 opens Full-Screen Collective Matrix; 0 / Escape closes drawer back to 3D Stage)
     if (VIEW_KEYS[k]) {
+      if (k === '6') {
+        actions.openCombosFullscreen();
+        e.preventDefault();
+        return;
+      }
       const [ckName, tabName] = VIEW_KEYS[k];
       if (isCockpitActive()) cockpit.setDrawer(ckName);
       else {
@@ -964,7 +1059,7 @@ function bootApp() {
     try { lastSeen = localStorage.getItem(DAILY_SEEN_KEY) || ''; } catch {}
     if (lastSeen !== todayKey()) {
       setTimeout(() => {
-        if (profile && !birthModal.dialog.open && !helpModal.dialog.open && !dailyModal.dialog.open) {
+        if (profile && !combosFullscreen && !birthModal.dialog.open && !helpModal.dialog.open && !dailyModal.dialog.open) {
           actions.openDailyModal();
         }
       }, 280);
@@ -979,6 +1074,7 @@ function bootApp() {
         profiles,
         activeProfileId,
         hasProfile: Boolean(profile),
+        combosFullscreen,
         age,
         activeTab,
         profile,

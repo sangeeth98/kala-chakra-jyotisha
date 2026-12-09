@@ -1,9 +1,17 @@
 // View 6: Generic Collective Jyotisha Matrix (Rashi × Nakshatra × Active Dasha × Region)
-// Individual-agnostic population sky-weather analyzer for any Day / Week / Month / Year.
-// Lets anyone see which Rashi × Nakshatra & Dasha combinations need care vs enjoy peak focus,
-// and how regional Sunrise Panchanga / Ayanamsha shifts the daily cohorts across the globe.
+// 100% individual-agnostic, full-screen population sky-weather observatory for any Day / Week / Month / Year.
+// Includes:
+//   1. Interactive 12-Rashi Collective Gochara SVG Sky Wheel
+//   2. Global Regional Sunrise Variation Comparison
+//   3. Dual Care & Peak Cohort Radars
+//   4. 36 Rashi × Nakshatra Matrix (with 5-axis Purushartha micro-bars), 108 Rashi × Dasha Heatmap & 27-Star 5D Board
+//   5. Sticky Deep Combo Inspector with 5-Axis Pentagon Radar SVG, Multi-Period Trajectory Curve SVG & Vimshottari Ladder
 
-import {computeCollectiveMatrix, REGIONAL_PRESETS} from '../engine/collective-matrix.js';
+import {
+  computeCollectiveMatrix,
+  computeComboTrajectory,
+  REGIONAL_PRESETS,
+} from '../engine/collective-matrix.js';
 import {GRAHAS, RASHIS} from '../engine/ephemeris.js';
 import {
   dimName,
@@ -85,6 +93,206 @@ function formatPeriodBanner(anchor, period) {
   return `${anchor.year}`;
 }
 
+function polar(cx, cy, r, deg) {
+  const rad = (deg * Math.PI) / 180;
+  return [cx + Math.cos(rad) * r, cy + Math.sin(rad) * r];
+}
+
+// Visual 1: Interactive 12-Rashi Collective Gochara SVG Sky Wheel
+function renderCollectiveSkyWheelSvg(data, selCombo, dark) {
+  const cx = 160;
+  const cy = 160;
+  const rIn = 58;
+  const rOut = 148;
+  const moonR = data.anchorSky.moonRashi;
+  const chandraR = (moonR + 5) % 12;
+  const gridStroke = dark ? 'rgba(148,163,184,0.22)' : 'rgba(15,23,42,0.14)';
+  const ringBg = dark ? 'rgba(15,23,42,0.84)' : 'rgba(248,250,252,0.95)';
+
+  const wedges = Array.from({length: 12}, (_, r) => {
+    const rd = data.rashiData[r];
+    const isSel = r === selCombo.rashi;
+    const isChandra = r === chandraR;
+    const d0 = -90 + r * 30;
+    const d1 = d0 + 30;
+    const dMid = d0 + 15;
+
+    const [ox0, oy0] = polar(cx, cy, rOut, d0);
+    const [ox1, oy1] = polar(cx, cy, rOut, d1);
+    const [ix1, iy1] = polar(cx, cy, rIn, d1);
+    const [ix0, iy0] = polar(cx, cy, rIn, d0);
+    const pathD = [
+      `M ${ox0.toFixed(1)} ${oy0.toFixed(1)}`,
+      `A ${rOut} ${rOut} 0 0 1 ${ox1.toFixed(1)} ${oy1.toFixed(1)}`,
+      `L ${ix1.toFixed(1)} ${iy1.toFixed(1)}`,
+      `A ${rIn} ${rIn} 0 0 0 ${ix0.toFixed(1)} ${iy0.toFixed(1)}`,
+      'Z',
+    ].join(' ');
+
+    const [ax, ay] = polar(cx, cy, 124, dMid);
+
+    // Transiting planets currently residing in this Rashi (cleanly separated inside the inner band)
+    const inSign = data.anchorSky.grahas.filter((g) => g.rashi === r);
+    const pMarks = inSign
+      .map((g, idx) => {
+        const count = inSign.length;
+        const spread = count === 1 ? 0 : count === 2 ? (idx === 0 ? -7.5 : 7.5) : (idx - (count - 1) / 2) * 8.4;
+        const radP = count >= 3 ? (idx % 2 === 0 ? 72 : 89) : 80;
+        const [px, py] = polar(cx, cy, radP, dMid + spread);
+        return `
+          <g class="combo-wheel-planet">
+            <title>${grahaName(g.i)}${g.retro && g.i < 7 ? ' (R)' : ''} · ${rashiName(r)} ${Math.floor(g.degInRashi)}° · ${nakshatraName(g.nakshatra)}</title>
+            <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.6" fill="${GRAHAS[g.i].color}" stroke="${dark ? '#0b1120' : '#ffffff'}" stroke-width="1"/>
+            <text x="${px.toFixed(1)}" y="${(py + 8.4).toFixed(1)}" text-anchor="middle" font-size="6.8" font-weight="800" fill="var(--ink-sec)">${grahaShort(g.i)}</text>
+          </g>`;
+      })
+      .join('');
+
+    // Subtle accent outer arc for active sign, coral inner dashed arc for Chandrashtama
+    let extraArc = '';
+    if (isSel) {
+      const [ax0, ay0] = polar(cx, cy, rOut + 4, d0 + 1.5);
+      const [ax1, ay1] = polar(cx, cy, rOut + 4, d1 - 1.5);
+      extraArc += `<path d="M ${ax0.toFixed(1)} ${ay0.toFixed(1)} A ${rOut + 4} ${rOut + 4} 0 0 1 ${ax1.toFixed(1)} ${ay1.toFixed(1)}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>`;
+    }
+    if (isChandra) {
+      const [cx0, cy0] = polar(cx, cy, rIn + 3.2, d0 + 2);
+      const [cx1, cy1] = polar(cx, cy, rIn + 3.2, d1 - 2);
+      extraArc += `<path d="M ${cx0.toFixed(1)} ${cy0.toFixed(1)} A ${rIn + 3.2} ${rIn + 3.2} 0 0 1 ${cx1.toFixed(1)} ${cy1.toFixed(1)}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="3 2.5"/>`;
+    }
+
+    return `
+      <g class="combo-wheel-wedge ${isSel ? 'active' : ''}" data-pick-rashi="${r}" role="button" tabindex="0" aria-label="${rashiName(r)} — ${rd.score}/100">
+        <title>${rashiName(r)} · ${rd.score}/100 · ${grahaShort(4)} H${rd.guruH} · ${grahaShort(6)} H${rd.shaniH}${isChandra ? ` · ⚠ ${t('term.chandrashtama')}` : ''}</title>
+        <path d="${pathD}" fill="${heatBg(rd.score, dark)}" stroke="${isSel ? 'var(--accent)' : gridStroke}" stroke-width="${isSel ? 2.2 : 1}"/>
+        ${extraArc}
+        <text x="${ax.toFixed(1)}" y="${(ay - 3.2).toFixed(1)}" text-anchor="middle" font-size="8.6" font-weight="800" fill="var(--ink)">${RASHIS[r].glyph} ${rashiShort(r)}</text>
+        <text x="${ax.toFixed(1)}" y="${(ay + 8.6).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" font-family="JetBrains Mono, monospace" fill="${heatFg(rd.score)}">${rd.score}</text>
+        ${pMarks}
+      </g>`;
+  }).join('');
+
+  return `
+    <svg class="combo-wheel-svg" viewBox="0 0 320 320" role="img" aria-label="${t('combo.skyWheelTitle')}">
+      <circle cx="${cx}" cy="${cy}" r="${rOut + 8}" fill="none" stroke="${gridStroke}" stroke-dasharray="2 4"/>
+      ${wedges}
+      <circle cx="${cx}" cy="${cy}" r="${rIn - 3}" fill="${ringBg}" stroke="var(--border-strong)" stroke-width="1.2"/>
+      <text x="${cx}" y="${cy - 18}" text-anchor="middle" font-size="8.6" font-weight="800" fill="var(--ink-mute)" letter-spacing="0.06em">${grahaShort(1)} · ${rashiShort(moonR)}</text>
+      <text x="${cx}" y="${cy - 3}" text-anchor="middle" font-size="11" font-weight="800" fill="var(--ink)">${nakshatraName(data.anchorSky.moonNak)}</text>
+      <text x="${cx}" y="${cy + 12}" text-anchor="middle" font-size="8.8" font-weight="700" fill="var(--ink-sec)">${tithiName(data.anchorSky.tithiNum)}</text>
+      <text x="${cx}" y="${cy + 27}" text-anchor="middle" font-size="9.2" font-weight="800" fill="var(--accent)">⚠8 ${rashiShort(chandraR)}</text>
+    </svg>`;
+}
+
+// Visual 2: 5-Axis Purushartha Pentagon Radar SVG
+function renderDimensionRadarSvg(dims, dark, dimCols) {
+  const cx = 92;
+  const cy = 90;
+  const R = 50;
+  const gridStroke = dark ? 'rgba(148,163,184,0.22)' : 'rgba(15,23,42,0.14)';
+  const polyFill = dark ? 'rgba(56, 189, 248, 0.24)' : 'rgba(2, 132, 199, 0.16)';
+
+  const rings = [0.33, 0.66, 1.0]
+    .map((frac) => {
+      const pts = DIM_KEYS.map((_, i) => polar(cx, cy, R * frac, -90 + i * 72).map((n) => n.toFixed(1)).join(',')).join(' ');
+      return `<polygon points="${pts}" fill="none" stroke="${gridStroke}" stroke-width="1"/>`;
+    })
+    .join('');
+
+  const spokes = DIM_KEYS.map((_, i) => {
+    const [x, y] = polar(cx, cy, R, -90 + i * 72);
+    return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${gridStroke}" stroke-width="1"/>`;
+  }).join('');
+
+  const dataPts = DIM_KEYS.map((k, i) => {
+    const v = Math.max(12, Math.min(100, dims[k] || 50));
+    return polar(cx, cy, (R * v) / 100, -90 + i * 72);
+  });
+  const polyStr = dataPts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+
+  const vertices = DIM_KEYS.map((k, i) => {
+    const [vx, vy] = dataPts[i];
+    const deg = -90 + i * 72;
+    const [lx, ly] = polar(cx, cy, R + 16, deg);
+    const shortLbl = dimName(k).split('·')[0].trim();
+    const anchor = i === 0 ? 'middle' : i === 1 || i === 2 ? 'start' : 'end';
+    const dx = i === 0 ? 0 : i === 1 || i === 2 ? -4 : 4;
+    const dy = i === 0 ? -2 : i === 2 || i === 3 ? 6 : 3;
+    return `
+      <circle cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="3.6" fill="${dimCols[k]}" stroke="${dark ? '#0b1120' : '#ffffff'}" stroke-width="1.2">
+        <title>${dimName(k)}: ${dims[k]}/100</title>
+      </circle>
+      <text x="${(lx + dx).toFixed(1)}" y="${(ly + dy).toFixed(1)}" text-anchor="${anchor}" font-size="8.8" font-weight="700" fill="var(--ink-sec)">${shortLbl}</text>`;
+  }).join('');
+
+  return `
+    <svg class="combo-radar-svg" viewBox="0 0 184 172" role="img" aria-label="${t('combo.radarTitle')}">
+      ${rings}
+      ${spokes}
+      <polygon points="${polyStr}" fill="${polyFill}" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round"/>
+      ${vertices}
+    </svg>`;
+}
+
+// Visual 3: Multi-Period Trajectory Sparkline SVG
+function renderTrajectorySvg(pts, period, dark) {
+  if (!pts || !pts.length) return '';
+  const W = 360;
+  const H = 112;
+  const padL = 28;
+  const padR = 14;
+  const padT = 16;
+  const padB = 24;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const yOf = (score) => padT + ((100 - Math.max(15, Math.min(100, score))) / 85) * plotH;
+  const xOf = (i) => padL + (pts.length <= 1 ? plotW / 2 : (i / (pts.length - 1)) * plotW);
+
+  const coords = pts.map((p, i) => [xOf(i), yOf(p.score)]);
+  const lineStr = coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const areaStr = `${padL},${padT + plotH} ${lineStr} ${coords[coords.length - 1][0].toFixed(1)},${padT + plotH}`;
+
+  const y75 = yOf(75).toFixed(1);
+  const y50 = yOf(50).toFixed(1);
+  const areaFill = dark ? 'rgba(56, 189, 248, 0.14)' : 'rgba(2, 132, 199, 0.10)';
+  const gridCol = dark ? 'rgba(148,163,184,0.2)' : 'rgba(15,23,42,0.12)';
+
+  const labelStep = period === 'month' ? 3 : period === 'year' ? 2 : 1;
+
+  const dotsAndLabels = pts
+    .map((p, i) => {
+      const [x, y] = coords[i];
+      const dotCol = p.chandrashtama
+        ? 'var(--accent)'
+        : p.score >= 76
+          ? 'var(--good)'
+          : p.score <= 48
+            ? 'var(--gold)'
+            : 'var(--blue)';
+      const showLbl = i % labelStep === 0 || i === pts.length - 1;
+      return `
+        ${p.chandrashtama ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7" fill="none" stroke="var(--accent)" stroke-width="1.2" stroke-dasharray="2 2"/>` : ''}
+        ${p.isAnchor ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" fill="none" stroke="var(--ink)" stroke-width="1.3"/>` : ''}
+        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${p.chandrashtama ? 4 : 3.3}" fill="${dotCol}" stroke="${dark ? '#0b1120' : '#ffffff'}" stroke-width="1">
+          <title>${p.label}: ${p.score}/100 · ${tarabalaName(p.taraNum)}${p.chandrashtama ? ` · ⚠ ${t('term.chandrashtama')}` : ''}</title>
+        </circle>
+        ${showLbl ? `<text x="${x.toFixed(1)}" y="${H - 7}" text-anchor="middle" font-size="8.5" font-weight="${p.isAnchor ? '800' : '600'}" fill="${p.isAnchor ? 'var(--ink)' : 'var(--ink-mute)'}">${p.label}</text>` : ''}`;
+    })
+    .join('');
+
+  return `
+    <svg class="combo-traj-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('combo.trendTitle')}">
+      <line x1="${padL}" y1="${y75}" x2="${W - padR}" y2="${y75}" stroke="var(--good)" stroke-opacity="0.38" stroke-dasharray="3 3"/>
+      <line x1="${padL}" y1="${y50}" x2="${W - padR}" y2="${y50}" stroke="var(--accent)" stroke-opacity="0.38" stroke-dasharray="3 3"/>
+      <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="${gridCol}"/>
+      <text x="${padL - 5}" y="${Number(y75) + 3}" text-anchor="end" font-size="8" font-family="JetBrains Mono, monospace" fill="var(--good)">75</text>
+      <text x="${padL - 5}" y="${Number(y50) + 3}" text-anchor="end" font-size="8" font-family="JetBrains Mono, monospace" fill="var(--accent)">50</text>
+      <polygon points="${areaStr}" fill="${areaFill}"/>
+      <polyline points="${lineStr}" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      ${dotsAndLabels}
+    </svg>`;
+}
+
 function buildComboAdvice(combo, period, selectedLord) {
   const focusLbl = dimName(combo.focusDim);
   const careLbl = dimName(combo.careDim);
@@ -130,30 +338,16 @@ function buildComboAdvice(combo, period, selectedLord) {
   return lines;
 }
 
-export function renderCombosView(container, appState = {}, actions = {}) {
+export function renderCombosView(container) {
   if (!comboUiState.anchorDate) {
     comboUiState.anchorDate = todayYMD();
   }
 
-  const profile = appState?.profile || null;
-  const userRashi = profile?.natal?.grahas?.[1]?.rashi ?? -1;
-  const userNak = profile?.natal?.grahas?.[1]?.nakshatra ?? -1;
-  const userComboId = userRashi >= 0 && userNak >= 0 ? `${userRashi}-${userNak}` : null;
-
-  const customRegion = profile?.birth
-    ? {
-        name: profile.birth.placeName,
-        label: `${profile.birth.placeName} (UTC${profile.birth.tz >= 0 ? '+' : ''}${profile.birth.tz})`,
-        lat: profile.birth.lat,
-        lon: profile.birth.lon,
-        tz: profile.birth.tz,
-        ayanamsha: profile.settings?.ayanamsha || 'lahiri',
-      }
-    : null;
-
   const host = document.createElement('div');
   host.className = 'stack combo-shell';
   container.replaceChildren(host);
+
+  let latestData = null;
 
   function render() {
     const dark = isDarkTheme();
@@ -164,8 +358,8 @@ export function renderCombosView(container, appState = {}, actions = {}) {
       day: comboUiState.anchorDate.day,
       period: comboUiState.period,
       regionId: comboUiState.regionId,
-      customRegion,
     });
+    latestData = data;
 
     if (!comboUiState.selectedComboId || !data.combos.some((c) => c.id === comboUiState.selectedComboId)) {
       comboUiState.selectedComboId = data.careWatch[0]?.id || data.combos[0].id;
@@ -175,6 +369,22 @@ export function renderCombosView(container, appState = {}, actions = {}) {
     const scoreOf = (c) => (comboUiState.dimFilter === 'composite' ? c.composite : c.dims[comboUiState.dimFilter]);
     const anchorIso = `${comboUiState.anchorDate.year}-${pad2(comboUiState.anchorDate.month)}-${pad2(comboUiState.anchorDate.day)}`;
     const periodLabel = formatPeriodBanner(comboUiState.anchorDate, comboUiState.period);
+
+    const trajPts = computeComboTrajectory({
+      rashi: selCombo.rashi,
+      nakshatra: selCombo.nakshatra,
+      anchorDate: comboUiState.anchorDate,
+      period: comboUiState.period,
+      region: data.region,
+    });
+    const trajPeak = trajPts.reduce((best, p) => (p.score > best.score ? p : best), trajPts[0]);
+    const trajChandra = trajPts.filter((p) => p.chandrashtama);
+    const trendSubKey =
+      comboUiState.period === 'year'
+        ? 'combo.trendYearSub'
+        : comboUiState.period === 'month'
+          ? 'combo.trendMonthSub'
+          : 'combo.trendDaySub';
 
     const skyPills = data.anchorSky.grahas
       .map(
@@ -187,20 +397,14 @@ export function renderCombosView(container, appState = {}, actions = {}) {
       )
       .join('');
 
-    const regionOptions = [
-      ...REGIONAL_PRESETS.map(
-        (r) => `<option value="${r.id}" ${comboUiState.regionId === r.id ? 'selected' : ''}>${r.label}</option>`,
-      ),
-      ...(customRegion
-        ? [`<option value="custom" ${comboUiState.regionId === 'custom' ? 'selected' : ''}>★ ${customRegion.label}</option>`]
-        : []),
-    ].join('');
+    const regionOptions = REGIONAL_PRESETS.map(
+      (r) => `<option value="${r.id}" ${comboUiState.regionId === r.id ? 'selected' : ''}>${r.label}</option>`,
+    ).join('');
 
     const renderRadarList = (list, kind) =>
       list
         .map((c) => {
           const isSel = c.id === selCombo.id;
-          const isUser = c.id === userComboId;
           const keyDasha = kind === 'care' ? c.careDashas[0] : c.peakDashas[0];
           const primaryTag = c.tags[0];
           return `
@@ -210,7 +414,6 @@ export function renderCombosView(container, appState = {}, actions = {}) {
                   <span style="font-size:13px">${RASHIS[c.rashi].glyph}</span>
                   <b>${rashiName(c.rashi)} · ${nakshatraName(c.nakshatra)}</b>
                   <span class="combo-pada-chip">${c.padaSpan}</span>
-                  ${isUser ? `<span class="badge badge-gold">YOU</span>` : ''}
                 </div>
                 <span class="combo-score-num" style="color:${heatFg(c.composite)}">${c.composite}</span>
               </div>
@@ -230,31 +433,32 @@ export function renderCombosView(container, appState = {}, actions = {}) {
         const rd = data.rashiData[r];
         const bands = data.combos.filter((c) => c.rashi === r);
         const rTag = rd.tags[0];
+        const isSelRashi = selCombo.rashi === r;
         return `
-          <div class="combo-rn-row">
-            <div class="combo-rn-rashi">
-              <div class="row" style="gap:5px;align-items:center">
-                <span>${RASHIS[r].glyph}</span>
-                <b>${rashiName(r)}</b>
+          <div class="combo-rn-row ${isSelRashi ? 'rashi-active' : ''}">
+            <button type="button" class="combo-rn-rashi" data-pick-rashi="${r}" title="${rashiName(r)} · ${rd.score}/100">
+              <div class="row" style="gap:5px;align-items:center;justify-content:space-between;width:100%">
+                <span class="row" style="gap:4px;align-items:center"><span>${RASHIS[r].glyph}</span><b>${rashiName(r)}</b></span>
+                <span class="mono" style="font-size:11px;font-weight:800;color:${heatFg(rd.score)}">${rd.score}</span>
               </div>
               <div class="combo-rn-rsub">
                 ${rTag ? `<span class="combo-mini-dot tone-${rTag.tone}" title="${rTag.label}"></span><span>${rTag.label}</span>` : `<span>${grahaShort(4)} H${rd.guruH} · ${grahaShort(6)} H${rd.shaniH}</span>`}
               </div>
-            </div>
+            </button>
             <div class="combo-rn-cells">
               ${bands
                 .map((c) => {
                   const val = scoreOf(c);
                   const isSel = c.id === selCombo.id;
-                  const isUser = c.id === userComboId;
                   const flag = c.chandrashtamaFrac > 0.01 ? '⚠8' : c.status === 'care' ? '!' : c.status === 'peak' ? '★' : '';
+                  const dimTip = DIM_KEYS.map((k) => `${dimName(k).split('·')[0].trim()} ${c.dims[k]}`).join(' · ');
                   return `
                     <button
                       type="button"
-                      class="combo-rn-cell ${isSel ? 'selected' : ''} ${isUser ? 'is-user' : ''}"
+                      class="combo-rn-cell ${isSel ? 'selected' : ''}"
                       data-pick-combo="${c.id}"
                       style="background:${heatBg(val, dark)}"
-                      title="${rashiName(c.rashi)} · ${nakshatraName(c.nakshatra)} (${c.padaSpan}) · ${val}/100 · ${t('combo.focusDim')}: ${dimName(c.focusDim)}"
+                      title="${rashiName(c.rashi)} · ${nakshatraName(c.nakshatra)} (${c.padaSpan}) · ${val}/100 · ${dimTip}"
                     >
                       <div class="combo-cell-head">
                         <span class="combo-cell-nak">${nakshatraName(c.nakshatra)}</span>
@@ -263,6 +467,9 @@ export function renderCombosView(container, appState = {}, actions = {}) {
                       <div class="combo-cell-foot">
                         <span>${c.padaSpan} · ${grahaShort(c.birthLord)}</span>
                         <span>${flag || dimName(c.focusDim).split(' ')[0]}</span>
+                      </div>
+                      <div class="combo-microbars" aria-hidden="true">
+                        ${DIM_KEYS.map((k) => `<span class="combo-mb-track"><span class="combo-mb-fill" style="width:${c.dims[k]}%;background:${dimCols[k]}"></span></span>`).join('')}
                       </div>
                     </button>`;
                 })
@@ -368,7 +575,6 @@ export function renderCombosView(container, appState = {}, actions = {}) {
       `;
     }
 
-    // Build Inspector Panel for Selected Combo
     const adviceLines = buildComboAdvice(selCombo, comboUiState.period, comboUiState.selectedDashaLord);
 
     host.innerHTML = `
@@ -376,7 +582,7 @@ export function renderCombosView(container, appState = {}, actions = {}) {
       <section class="card combo-cmd-card" aria-label="Collective Matrix Controls">
         <div class="combo-cmd-top">
           <div>
-            <h2 class="card-title">${t('combo.title')}</h2>
+            <h1 class="card-title" style="font-size:16.5px">${t('combo.title')}</h1>
             <div class="card-subtitle">${t('combo.sub')}</div>
           </div>
 
@@ -400,11 +606,6 @@ export function renderCombosView(container, appState = {}, actions = {}) {
               <input id="comboDateInput" type="date" class="input combo-date-in" value="${anchorIso}" min="1900-01-01" max="2100-12-31"/>
               <button type="button" class="btn btn-sm" data-combo-shift="1" aria-label="Next period">▶</button>
               <button type="button" class="btn btn-sm" id="comboTodayBtn">${t('btn.today')}</button>
-              ${
-                appState?.astro?.cal
-                  ? `<button type="button" class="btn btn-sm btn-subtle" id="comboSyncChronoBtn" title="Sync date to Chronometer">${t('combo.syncChrono')}</button>`
-                  : ''
-              }
             </div>
           </div>
         </div>
@@ -426,38 +627,12 @@ export function renderCombosView(container, appState = {}, actions = {}) {
         </div>
       </section>
 
-      <!-- 2. GLOBAL REGIONAL SUNRISE VARIATION COMPARISON -->
-      <section class="card combo-region-card" aria-label="Regional Sunrise Panchanga Comparison">
-        <div class="card-head" style="margin-bottom:8px">
-          <div>
-            <h3 class="card-title" style="font-size:13.5px">${t('combo.regionalShiftTitle')}</h3>
-            <div class="card-subtitle">${data.hasRegionalShift ? t('combo.regionalShiftYes') : t('combo.regionalShiftSame')}</div>
-          </div>
-          <span class="badge ${data.hasRegionalShift ? 'badge-gold' : 'badge-good'}">${data.hasRegionalShift ? t('combo.shiftDetected') : t('combo.alignedGlobally')}</span>
-        </div>
-        <div class="combo-reg-grid">
-          ${data.regionalComparison
-            .map(
-              (rc) => `
-            <button type="button" class="combo-reg-tile ${comboUiState.regionId === rc.id ? 'active' : ''}" data-pick-region="${rc.id}">
-              <div class="row" style="justify-content:space-between;gap:4px">
-                <b>${rc.short}</b>
-                <span class="mono" style="font-size:10px;color:var(--ink-mute)">☀ ${rc.sunriseLocal}</span>
-              </div>
-              <div style="font-size:11.5px;color:var(--ink-sec);margin-top:2px">${nakshatraName(rc.moonNak)} · ${tithiName(rc.tithiNum)}</div>
-              <div style="font-size:10.5px;color:var(--accent);font-weight:700;margin-top:2px">⚠ ${t('term.chandrashtama')}: ${rashiName(rc.chandrashtamaRashi)}</div>
-            </button>`,
-            )
-            .join('')}
-        </div>
-      </section>
-
-      <!-- 3. DUAL COHORT RADAR: WHO NEEDS CARE VS PEAK TAILWIND WINDOWS -->
-      <div class="grid-2">
+      <!-- 2. FULL-SCREEN 3-COLUMN OVERVIEW: CARE RADAR | 12-RASHI SKY WHEEL | PEAK RADAR -->
+      <div class="combo-overview-grid">
         <section class="card combo-radar-care" aria-label="Cohorts Needing Extra Care">
           <div class="card-head" style="margin-bottom:8px">
             <div>
-              <h3 class="card-title">${t('combo.careRadarTitle')}</h3>
+              <h2 class="card-title">${t('combo.careRadarTitle')}</h2>
               <div class="card-subtitle">${t('combo.careRadarSub')}</div>
             </div>
             <span class="badge badge-accent">${t('combo.careNeeded')}</span>
@@ -465,10 +640,20 @@ export function renderCombosView(container, appState = {}, actions = {}) {
           <div class="stack" style="gap:6px">${renderRadarList(data.careWatch.slice(0, 5), 'care')}</div>
         </section>
 
+        <section class="card combo-wheel-card" aria-label="Interactive 12-Rashi Collective Gochara Sky Wheel">
+          <div class="card-head" style="margin-bottom:4px">
+            <div>
+              <h2 class="card-title" style="font-size:13.5px">${t('combo.skyWheelTitle')}</h2>
+              <div class="card-subtitle">${t('combo.skyWheelSub')}</div>
+            </div>
+          </div>
+          <div class="combo-wheel-wrap">${renderCollectiveSkyWheelSvg(data, selCombo, dark)}</div>
+        </section>
+
         <section class="card combo-radar-peak" aria-label="Cohorts With Peak Tailwinds">
           <div class="card-head" style="margin-bottom:8px">
             <div>
-              <h3 class="card-title">${t('combo.peakRadarTitle')}</h3>
+              <h2 class="card-title">${t('combo.peakRadarTitle')}</h2>
               <div class="card-subtitle">${t('combo.peakRadarSub')}</div>
             </div>
             <span class="badge badge-good">${t('combo.peakFlow')}</span>
@@ -477,7 +662,7 @@ export function renderCombosView(container, appState = {}, actions = {}) {
         </section>
       </div>
 
-      <!-- 4. INTERACTIVE MULTI-LENS MATRIX + DEEP COMBO INSPECTOR -->
+      <!-- 3. INTERACTIVE FULL-SCREEN MATRIX + DEEP COMBO INSPECTOR -->
       <div class="combo-workspace">
         <section class="card combo-matrix-card" aria-label="Interactive Rashi, Nakshatra and Dasha Matrix">
           <div class="card-head" style="margin-bottom:10px">
@@ -501,10 +686,10 @@ export function renderCombosView(container, appState = {}, actions = {}) {
           <div class="card-head" style="margin-bottom:8px">
             <div>
               <div class="row" style="gap:6px;align-items:center">
-                <span style="font-size:17px">${RASHIS[selCombo.rashi].glyph}</span>
-                <h3 style="font-size:16px;font-weight:800">${rashiName(selCombo.rashi)} × ${nakshatraName(selCombo.nakshatra)}</h3>
+                <span style="font-size:18px">${RASHIS[selCombo.rashi].glyph}</span>
+                <h2 style="font-size:16.5px;font-weight:800">${rashiName(selCombo.rashi)} × ${nakshatraName(selCombo.nakshatra)}</h2>
               </div>
-              <div class="card-subtitle">${selCombo.padaSpan} · ${t('term.dasha')} Seed: <b>${grahaName(selCombo.birthLord)}</b> ${selCombo.id === userComboId ? '· ★ YOU' : ''}</div>
+              <div class="card-subtitle">${selCombo.padaSpan} · ${t('term.dasha')} Seed: <b>${grahaName(selCombo.birthLord)}</b></div>
             </div>
             <div style="text-align:end">
               <div class="combo-big-score" style="color:${heatFg(selCombo.composite)}">${selCombo.composite}</div>
@@ -529,15 +714,32 @@ export function renderCombosView(container, appState = {}, actions = {}) {
             </div>
           </div>
 
-          <div class="ck-gauges" style="margin:10px 0 12px">
-            ${DIM_KEYS.map((k) => {
-              const v = selCombo.dims[k];
-              return `
-              <div class="ck-gauge-row">
-                <div class="ck-gauge-lbl"><span>${dimName(k)}</span><b>${v}</b></div>
-                <div class="ck-gauge-bar"><div class="ck-gauge-fill" style="width:${v}%;background:${dimCols[k]}"></div></div>
-              </div>`;
-            }).join('')}
+          <!-- 5-AXIS PENTAGON RADAR + NUMERIC GAUGES -->
+          <div class="combo-dims-visual">
+            <div class="combo-radar-box">${renderDimensionRadarSvg(selCombo.dims, dark, dimCols)}</div>
+            <div class="ck-gauges" style="flex:1;min-inline-size:160px">
+              ${DIM_KEYS.map((k) => {
+                const v = selCombo.dims[k];
+                return `
+                <div class="ck-gauge-row">
+                  <div class="ck-gauge-lbl"><span>${dimName(k)}</span><b>${v}</b></div>
+                  <div class="ck-gauge-bar"><div class="ck-gauge-fill" style="width:${v}%;background:${dimCols[k]}"></div></div>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- PERIOD TRAJECTORY SPARKLINE SVG -->
+          <div class="combo-traj-box">
+            <div class="row" style="justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:4px">
+              <span class="combo-sub-k">${t('combo.trendTitle')}</span>
+              <span class="row" style="gap:4px">
+                ${trajPeak ? `<span class="badge badge-good">★ ${trajPeak.label} (${trajPeak.score})</span>` : ''}
+                ${trajChandra.length ? `<span class="badge badge-accent">⚠8 ${trajChandra.map((x) => x.label).slice(0, 2).join(', ')}</span>` : ''}
+              </span>
+            </div>
+            <div style="font-size:10.5px;color:var(--ink-mute);margin-bottom:4px">${t(trendSubKey)}</div>
+            ${renderTrajectorySvg(trajPts, comboUiState.period, dark)}
           </div>
 
           <!-- VIMSHOTTARI DASHA PATTERN LADDER FOR THIS RASHI × NAKSHATRA COMBO -->
@@ -578,10 +780,47 @@ export function renderCombosView(container, appState = {}, actions = {}) {
           </div>
         </aside>
       </div>
+
+      <!-- 4. GLOBAL REGIONAL SUNRISE VARIATION COMPARISON -->
+      <section class="card combo-region-card" aria-label="Regional Sunrise Panchanga Comparison">
+        <div class="card-head" style="margin-bottom:8px">
+          <div>
+            <h2 class="card-title" style="font-size:13.5px">${t('combo.regionalShiftTitle')}</h2>
+            <div class="card-subtitle">${data.hasRegionalShift ? t('combo.regionalShiftYes') : t('combo.regionalShiftSame')}</div>
+          </div>
+          <span class="badge ${data.hasRegionalShift ? 'badge-gold' : 'badge-good'}">${data.hasRegionalShift ? t('combo.shiftDetected') : t('combo.alignedGlobally')}</span>
+        </div>
+        <div class="combo-reg-grid">
+          ${data.regionalComparison
+            .map(
+              (rc) => `
+            <button type="button" class="combo-reg-tile ${comboUiState.regionId === rc.id ? 'active' : ''}" data-pick-region="${rc.id}">
+              <div class="row" style="justify-content:space-between;gap:4px">
+                <b>${rc.short}</b>
+                <span class="mono" style="font-size:10px;color:var(--ink-mute)">☀ ${rc.sunriseLocal}</span>
+              </div>
+              <div style="font-size:11.5px;color:var(--ink-sec);margin-top:2px">${nakshatraName(rc.moonNak)} · ${tithiName(rc.tithiNum)}</div>
+              <div style="font-size:10.5px;color:var(--accent);font-weight:700;margin-top:2px">⚠ ${t('term.chandrashtama')}: ${rashiName(rc.chandrashtamaRashi)}</div>
+            </button>`,
+            )
+            .join('')}
+        </div>
+      </section>
     `;
   }
 
-  // Single delegated click & change listeners (never stacked!)
+  function pickRashiBand(rIdx) {
+    if (!latestData) return;
+    const bands = latestData.combos.filter((c) => c.rashi === rIdx);
+    if (!bands.length) return;
+    const curPos = bands.findIndex((c) => c.id === comboUiState.selectedComboId);
+    const nextBand = curPos >= 0 ? bands[(curPos + 1) % bands.length] : bands[0];
+    comboUiState.selectedComboId = nextBand.id;
+    comboUiState.selectedDashaLord = null;
+    render();
+  }
+
+  // Single delegated click, keyboard & change listeners (never stacked!)
   host.addEventListener('click', (e) => {
     const pBtn = e.target.closest('[data-combo-period]')?.dataset.comboPeriod;
     if (pBtn) {
@@ -599,13 +838,6 @@ export function renderCombosView(container, appState = {}, actions = {}) {
 
     if (e.target.closest('#comboTodayBtn')) {
       comboUiState.anchorDate = todayYMD();
-      render();
-      return;
-    }
-
-    if (e.target.closest('#comboSyncChronoBtn') && appState?.astro?.cal) {
-      const c = appState.astro.cal;
-      comboUiState.anchorDate = {year: c.year, month: c.month, day: c.day};
       render();
       return;
     }
@@ -631,6 +863,12 @@ export function renderCombosView(container, appState = {}, actions = {}) {
       return;
     }
 
+    const rashiPick = e.target.closest('[data-pick-rashi]')?.dataset.pickRashi;
+    if (rashiPick !== undefined) {
+      pickRashiBand(Number(rashiPick));
+      return;
+    }
+
     const comboPick = e.target.closest('[data-pick-combo]')?.dataset.pickCombo;
     if (comboPick) {
       comboUiState.selectedComboId = comboPick;
@@ -653,6 +891,16 @@ export function renderCombosView(container, appState = {}, actions = {}) {
       const num = Number(dlord);
       comboUiState.selectedDashaLord = comboUiState.selectedDashaLord === num ? null : num;
       render();
+    }
+  });
+
+  host.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      const w = e.target.closest('[data-pick-rashi]');
+      if (w) {
+        e.preventDefault();
+        pickRashiBand(Number(w.dataset.pickRashi));
+      }
     }
   });
 

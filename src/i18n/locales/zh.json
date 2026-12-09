@@ -143,7 +143,20 @@
     "combo.protectDim": "保护",
     "combo.lensRashiNak": "星座 × 星宿 (36)",
     "combo.lensRashiDasha": "星座 × 大运 (108)",
-    "combo.lensNak5d": "27星宿 × 5维度"
+    "combo.lensNak5d": "27星宿 × 5维度",
+    "ob.collectiveBadge": "无需填写出生信息",
+    "ob.collectiveTitle": "浏览今日群体星座 × 星宿 × 大运矩阵",
+    "ob.collectiveSub": "无需创建个人星盘，全屏查看36组星座×星宿组合、108组大运走势与全球不同地区日出星象。",
+    "ob.collectiveBtn": "打开全屏矩阵 →",
+    "combo.backToChart": "← 我的星盘",
+    "combo.createMyChart": "+ 创建我的星盘",
+    "combo.skyWheelTitle": "12星座群体行运天盘",
+    "combo.skyWheelSub": "日出行星与星座评分 — 点击任意星座",
+    "combo.radarTitle": "五维能量雷达",
+    "combo.trendTitle": "周期趋势曲线",
+    "combo.trendDaySub": "未来7个日出 · 留意月八宫低谷与高峰日",
+    "combo.trendMonthSub": "月度曲线 · 15个日出采样点",
+    "combo.trendYearSub": "12个月曲线 · 木星、土星与季节走势"
   },
   "astro": {
     "grahas": [

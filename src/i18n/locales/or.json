@@ -109,7 +109,20 @@
     "combo.steady": "ସନ୍ତୁଳିତ",
     "combo.lensRashiNak": "ରାଶି × ନକ୍ଷତ୍ର (36)",
     "combo.lensRashiDasha": "ରାଶି × ଦଶା (108)",
-    "combo.lensNak5d": "27 ନକ୍ଷତ୍ର × 5"
+    "combo.lensNak5d": "27 ନକ୍ଷତ୍ର × 5",
+    "ob.collectiveBadge": "ଜନ୍ମ ବିବରଣୀ ଆବଶ୍ୟକ ନାହିଁ",
+    "ob.collectiveTitle": "ଆଜିର ସାମୂହିକ ରାଶି × ନକ୍ଷତ୍ର × ଦଶା ସାରଣୀ ଦେଖନ୍ତୁ",
+    "ob.collectiveSub": "ଜନ୍ମ କୋଷ୍ଠୀ ବିନା ୩୬ ରାଶି×ନକ୍ଷତ୍ର ଓ ୧୦୮ ଦଶା ଯୋଗକୁ ପୂର୍ଣ୍ଣ-ସ୍କ୍ରିନ୍‌ରେ ଦେଖନ୍ତୁ।",
+    "ob.collectiveBtn": "ପୂର୍ଣ୍ଣ-ସ୍କ୍ରିନ୍ ସାରଣୀ →",
+    "combo.backToChart": "← ମୋ କୋଷ୍ଠୀ",
+    "combo.createMyChart": "+ ମୋ କୋଷ୍ଠୀ ତିଆରି କରନ୍ତୁ",
+    "combo.skyWheelTitle": "୧୨-ରାଶି ସାମୂହିକ ଗୋଚର ଚକ୍ର",
+    "combo.skyWheelSub": "ସୂର୍ଯ୍ୟୋଦୟ ଗ୍ରହ ଓ ରାଶି ସ୍କୋର — ରାଶି ବାଛନ୍ତୁ",
+    "combo.radarTitle": "୫-ଦିଗ ଆକାର",
+    "combo.trendTitle": "ସମୟ ପ୍ରବାହ",
+    "combo.trendDaySub": "ଆଗାମୀ ୭ ସୂର୍ଯ୍ୟୋଦୟ · ଚନ୍ଦ୍ରାଷ୍ଟମ ଓ ଶୁଭ ଦିନ",
+    "combo.trendMonthSub": "ମାସିକ ପ୍ରବାହ · ୧୫ ସୂର୍ଯ୍ୟୋଦୟ ନମୁନା",
+    "combo.trendYearSub": "୧୨-ମାସିକ ପ୍ରବାହ · ଗୁରୁ ଓ ଶନି ପ୍ରଭାବ"
   },
   "astro": {
     "grahas": [

@@ -32,6 +32,15 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
     </header>
 
     <main class="onboard-main">
+      <section id="obExploreCombosCard" class="onboard-collective-cta" aria-label="Collective Matrix without Birth Profile">
+        <div class="onboard-collective-copy">
+          <span id="obColBadge" class="badge badge-accent">${t('ob.collectiveBadge')}</span>
+          <h2 id="obColTitle" class="onboard-collective-title">${t('ob.collectiveTitle')}</h2>
+          <p id="obColSub" class="onboard-collective-sub">${t('ob.collectiveSub')}</p>
+        </div>
+        <button type="button" id="obExploreCombosBtn" class="btn btn-primary">${t('ob.collectiveBtn')}</button>
+      </section>
+
       <section class="card onboard-card" aria-labelledby="obHeading">
         <div class="onboard-head">
           <h1 id="obHeading" class="onboard-title">${t('ob.title')}</h1>
@@ -307,6 +316,10 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
     $('#obBrandTitle').textContent = t('app.fullTitle');
     $('#obBrandTag').textContent = t('app.tagline');
     $('#obCombosBtn').textContent = t('nav.combos');
+    $('#obColBadge').textContent = t('ob.collectiveBadge');
+    $('#obColTitle').textContent = t('ob.collectiveTitle');
+    $('#obColSub').textContent = t('ob.collectiveSub');
+    $('#obExploreCombosBtn').textContent = t('ob.collectiveBtn');
     $('#obThemeBtn').textContent = themeLabel();
     $('#obHelpBtn').textContent = t('btn.guide');
     $('#obHeading').textContent = t('ob.title');
@@ -325,6 +338,7 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
   }
 
   $('#obCombosBtn').addEventListener('click', () => { if (onOpenCombos) onOpenCombos(); });
+  $('#obExploreCombosBtn').addEventListener('click', () => { if (onOpenCombos) onOpenCombos(); });
   $('#obThemeBtn').addEventListener('click', () => onCycleTheme());
   $('#obHelpBtn').addEventListener('click', () => onOpenHelp());
 

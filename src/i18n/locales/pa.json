@@ -109,7 +109,20 @@
     "combo.steady": "ਸੰਤੁਲਿਤ",
     "combo.lensRashiNak": "ਰਾਸ਼ੀ × ਨਕਸ਼ੱਤਰ (36)",
     "combo.lensRashiDasha": "ਰਾਸ਼ੀ × ਦਸ਼ਾ (108)",
-    "combo.lensNak5d": "27 ਨਕਸ਼ੱਤਰ × 5"
+    "combo.lensNak5d": "27 ਨਕਸ਼ੱਤਰ × 5",
+    "ob.collectiveBadge": "ਜਨਮ ਵੇਰਵੇ ਦੀ ਲੋੜ ਨਹੀਂ",
+    "ob.collectiveTitle": "ਅੱਜ ਦਾ ਸਮੂਹਿਕ ਰਾਸ਼ੀ × ਨਕਸ਼ੱਤਰ × ਦਸ਼ਾ ਮੈਟ੍ਰਿਕਸ ਦੇਖੋ",
+    "ob.collectiveSub": "ਜਨਮ ਕੁੰਡਲੀ ਤੋਂ ਬਿਨਾਂ 36 ਰਾਸ਼ੀ×ਨਕਸ਼ੱਤਰ ਸਮੂਹ ਅਤੇ 108 ਦਸ਼ਾ ਯੋਗ ਪੂਰੀ-ਸਕ੍ਰੀਨ ਵਿੱਚ ਦੇਖੋ।",
+    "ob.collectiveBtn": "ਪੂਰੀ-ਸਕ੍ਰੀਨ ਮੈਟ੍ਰਿਕਸ →",
+    "combo.backToChart": "← ਮੇਰੀ ਕੁੰਡਲੀ",
+    "combo.createMyChart": "+ ਮੇਰੀ ਕੁੰਡਲੀ ਬਣਾਓ",
+    "combo.skyWheelTitle": "12-ਰਾਸ਼ੀ ਸਮੂਹਿਕ ਗੋਚਰ ਚੱਕਰ",
+    "combo.skyWheelSub": "ਸੂਰਜ ਚੜ੍ਹਨ ਦੇ ਗ੍ਰਹਿ ਤੇ ਸਕੋਰ — ਕੋਈ ਰਾਸ਼ੀ ਚੁਣੋ",
+    "combo.radarTitle": "5-ਆਯਾਮ ਆਕਾਰ",
+    "combo.trendTitle": "ਸਮੇਂ ਦਾ ਪ੍ਰਵਾਹ",
+    "combo.trendDaySub": "ਅਗਲੇ 7 ਦਿਨ · ਚੰਦਰਾਸ਼ਟਮ ਤੇ ਸ਼ੁਭ ਦਿਨ",
+    "combo.trendMonthSub": "ਮਹੀਨਾਵਾਰ ਪ੍ਰਵਾਹ · 15 ਨਮੂਨੇ",
+    "combo.trendYearSub": "12-ਮਹੀਨੇ ਦਾ ਪ੍ਰਵਾਹ · ਗੁਰੂ ਤੇ ਸ਼ਨੀ ਪ੍ਰਭਾਵ"
   },
   "astro": {
     "grahas": [

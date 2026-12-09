@@ -128,7 +128,20 @@
     "combo.protectDim": "Proteger",
     "combo.lensRashiNak": "Signo × Estrella (36)",
     "combo.lensRashiDasha": "Signo × Dasha (108)",
-    "combo.lensNak5d": "27 Estrellas × 5D"
+    "combo.lensNak5d": "27 Estrellas × 5D",
+    "ob.collectiveBadge": "Sin datos de nacimiento",
+    "ob.collectiveTitle": "Explora la Matriz Colectiva Rashi × Nakshatra × Dasha",
+    "ob.collectiveSub": "Abre a pantalla completa el mapa celeste genérico de 36 combinaciones Rashi×Estrella, 108 Dashas y amaneceres regionales sin crear perfil.",
+    "ob.collectiveBtn": "Abrir Matriz Pantalla Completa →",
+    "combo.backToChart": "← Mi Carta Natal",
+    "combo.createMyChart": "+ Crear Mi Carta Natal",
+    "combo.skyWheelTitle": "Rueda Colectiva Gochara (12 Rashis)",
+    "combo.skyWheelSub": "Tránsitos al amanecer y puntajes — haz clic en un Rashi",
+    "combo.radarTitle": "Perfil 5 Dimensiones",
+    "combo.trendTitle": "Trayectoria del Período",
+    "combo.trendDaySub": "Próximos 7 amaneceres · bajas de Chandrashtama y picos",
+    "combo.trendMonthSub": "Curva mensual · 15 muestras al amanecer",
+    "combo.trendYearSub": "Curva de 12 meses · Guru, Shani y ciclos anuales"
   },
   "astro": {
     "grahas": [

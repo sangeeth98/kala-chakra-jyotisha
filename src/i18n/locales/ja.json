@@ -143,7 +143,20 @@
     "combo.protectDim": "保護",
     "combo.lensRashiNak": "星座 × 宿 (36)",
     "combo.lensRashiDasha": "星座 × ダシャー (108)",
-    "combo.lensNak5d": "27宿 × 5領域"
+    "combo.lensNak5d": "27宿 × 5領域",
+    "ob.collectiveBadge": "出生情報の入力不要",
+    "ob.collectiveTitle": "本日の集合ラシ × ナクシャトラ × ダシャー行列を見る",
+    "ob.collectiveSub": "出生図を入力せずに、全36星座×宿曜グループ、108ダシャー組合せ、世界各地域の日の出推移を全画面で確認できます。",
+    "ob.collectiveBtn": "全画面マトリックスを開く →",
+    "combo.backToChart": "← マイ出生図",
+    "combo.createMyChart": "+ マイ出生図を作成",
+    "combo.skyWheelTitle": "12ラシ集合トランジット円盤",
+    "combo.skyWheelSub": "日の出の惑星配置とスコア — ラシをクリック",
+    "combo.radarTitle": "5軸バランス図",
+    "combo.trendTitle": "期間トレンド曲線",
+    "combo.trendDaySub": "今後7日間の日の出 · チャンドラシュタマと好機を確認",
+    "combo.trendMonthSub": "月間曲線 · 15日の出サンプル",
+    "combo.trendYearSub": "12ヶ月曲線 · 木星・土星と季節の波"
   },
   "astro": {
     "grahas": [

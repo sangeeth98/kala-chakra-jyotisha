@@ -138,7 +138,20 @@
     "combo.protectDim": "ರಕ್ಷಣೆ",
     "combo.lensRashiNak": "ರಾಶಿ × ನಕ್ಷತ್ರ (36)",
     "combo.lensRashiDasha": "ರಾಶಿ × ದಶೆ (108)",
-    "combo.lensNak5d": "27 ನಕ್ಷತ್ರ × 5"
+    "combo.lensNak5d": "27 ನಕ್ಷತ್ರ × 5",
+    "ob.collectiveBadge": "ಜನ್ಮ ವಿವರ ಅಗತ್ಯವಿಲ್ಲ",
+    "ob.collectiveTitle": "ಇಂದಿನ ಸಾಮೂಹಿಕ ರಾಶಿ × ನಕ್ಷತ್ರ × ದಶಾ ಕೋಷ್ಟಕ ನೋಡಿ",
+    "ob.collectiveSub": "ಜನ್ಮ ಜಾತಕವಿಲ್ಲದೆ 36 ರಾಶಿ×ನಕ್ಷತ್ರ ವರ್ಗಗಳು, 108 ದಶಾ ಜೋಡಿಗಳು & ಪ್ರಾದೇಶಿಕ ಫಲಗಳನ್ನು ಪೂರ್ಣ-ಪರದೆಯಲ್ಲಿ ನೋಡಿ.",
+    "ob.collectiveBtn": "ಪೂರ್ಣ-ಪರದೆ ಕೋಷ್ಟಕ →",
+    "combo.backToChart": "← ನನ್ನ ಜಾತಕ",
+    "combo.createMyChart": "+ ನನ್ನ ಜಾತಕ ರಚಿಸಿ",
+    "combo.skyWheelTitle": "12-ರಾಶಿ ಸಾಮೂಹಿಕ ಗೋಚಾರ ಚಕ್ರ",
+    "combo.skyWheelSub": "ಸೂರ್ಯೋದಯ ಗ್ರಹಗಳು & ರಾಶಿ ಅಂಕ — ರಾಶಿ ಕ್ಲಿಕ್ ಮಾಡಿ",
+    "combo.radarTitle": "5-ಆಯಾಮಗಳ ಆಕಾರ",
+    "combo.trendTitle": "ಅವಧಿಯ ಹರಿವು",
+    "combo.trendDaySub": "ಮುಂದಿನ 7 ದಿನಗಳು · ಚಂದ್ರಾಷ್ಟಮ & ಶುಭ ದಿನಗಳು",
+    "combo.trendMonthSub": "ತಿಂಗಳ ಹರಿವು · 15 ಸೂರ್ಯೋದಯ ಮಾದರಿಗಳು",
+    "combo.trendYearSub": "12-ತಿಂಗಳ ಹರಿವು · ಗುರು, ಶನಿ ಚಲನೆ"
   },
   "astro": {
     "grahas": [

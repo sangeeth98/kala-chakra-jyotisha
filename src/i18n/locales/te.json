@@ -148,7 +148,20 @@
     "combo.protectDim": "రక్షణ",
     "combo.lensRashiNak": "రాశి × నక్షత్రం (36)",
     "combo.lensRashiDasha": "రాశి × దశ (108)",
-    "combo.lensNak5d": "27 నక్షత్రాలు × 5"
+    "combo.lensNak5d": "27 నక్షత్రాలు × 5",
+    "ob.collectiveBadge": "జన్మ వివరాలు అవసరం లేదు",
+    "ob.collectiveTitle": "నేటి సామూహిక రాశి × నక్షత్ర × దశా పట్టికను చూడండి",
+    "ob.collectiveSub": "జన్మ జాతకం లేకుండానే 36 రాశి×నక్షత్ర వర్గాలు, 108 దశా జతలు & ప్రాంతీయ ఫలితాలను పూర్తి-స్క్రీన్‌లో చూడండి.",
+    "ob.collectiveBtn": "పూర్తి-స్క్రీన్ పట్టిక →",
+    "combo.backToChart": "← నా జాతకం",
+    "combo.createMyChart": "+ నా జాతకం సృష్టించు",
+    "combo.skyWheelTitle": "12-రాశుల సామూహిక గోచార చక్రం",
+    "combo.skyWheelSub": "సూర్యోదయ గ్రహాలు & రాశి స్కోరు — రాశిని ఎంచుకోండి",
+    "combo.radarTitle": "5-అంశాల ఆకారం",
+    "combo.trendTitle": "కాలపు గమనం",
+    "combo.trendDaySub": "తదుపరి 7 రోజులు · చంద్రాష్టమ & ఉత్తమ రోజులు",
+    "combo.trendMonthSub": "నెలవారీ గమనం · 15 సూర్యోదయ కొలతలు",
+    "combo.trendYearSub": "12-నెలల గమనం · గురు, శని ప్రభావం"
   },
   "astro": {
     "grahas": [

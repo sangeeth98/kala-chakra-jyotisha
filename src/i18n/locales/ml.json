@@ -149,7 +149,20 @@
     "combo.protectDim": "കരുതുക",
     "combo.lensRashiNak": "രാശി × നക്ഷത്രം (36)",
     "combo.lensRashiDasha": "രാശി × ദശ (108)",
-    "combo.lensNak5d": "27 നക്ഷത്രങ്ങൾ × 5"
+    "combo.lensNak5d": "27 നക്ഷത്രങ്ങൾ × 5",
+    "ob.collectiveBadge": "ജനനവിവരം ആവശ്യമില്ല",
+    "ob.collectiveTitle": "ഇന്നത്തെ പൊതു രാശി × നക്ഷത്ര × ദശാ പട്ടിക കാണുക",
+    "ob.collectiveSub": "ജാതകം നൽകാതെ തന്നെ 36 രാശി×നക്ഷത്ര വിഭാഗങ്ങളും 108 ദശാ നിലകളും ആഗോള മേഖലകളും ഫുൾ-സ്ക്രീനിൽ കാണുക.",
+    "ob.collectiveBtn": "ഫുൾ-സ്ക്രീൻ പട്ടിക →",
+    "combo.backToChart": "← എന്റെ ജാതകം",
+    "combo.createMyChart": "+ ജാതകം നിർമ്മിക്കുക",
+    "combo.skyWheelTitle": "12-രാശി പൊതു ഗോചാര ചക്രം",
+    "combo.skyWheelSub": "സൂര്യോദയ ഗ്രഹങ്ങളും രാശി സ്കോറും — രാശി തിരഞ്ഞെടുക്കുക",
+    "combo.radarTitle": "5-തല രൂപരേഖ",
+    "combo.trendTitle": "കാലഘട്ട പ്രവണത",
+    "combo.trendDaySub": "അടുത്ത 7 സൂര്യോദയങ്ങൾ · ചന്ദ്രാഷ്ടമവും മികച്ച ദിവസങ്ങളും",
+    "combo.trendMonthSub": "മാസ പ്രവണത · 15 സൂര്യോദയ സാമ്പിളുകൾ",
+    "combo.trendYearSub": "12-മാസ പ്രവണത · വ്യാഴം, ശനി പ്രഭാവം"
   },
   "astro": {
     "grahas": [

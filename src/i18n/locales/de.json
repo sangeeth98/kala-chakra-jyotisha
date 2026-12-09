@@ -128,7 +128,20 @@
     "combo.protectDim": "Schützen",
     "combo.lensRashiNak": "Zeichen × Stern (36)",
     "combo.lensRashiDasha": "Zeichen × Dasha (108)",
-    "combo.lensNak5d": "27 Sterne × 5D"
+    "combo.lensNak5d": "27 Sterne × 5D",
+    "ob.collectiveBadge": "Ohne Geburtsdaten",
+    "ob.collectiveTitle": "Kollektive Rashi × Nakshatra × Dasha Matrix erkunden",
+    "ob.collectiveSub": "Öffne die Vollbild-Matrix für alle 36 Rashi×Stern-Gruppen, 108 Dashas und Weltregionen ganz ohne eigenes Profil.",
+    "ob.collectiveBtn": "Vollbild-Matrix öffnen →",
+    "combo.backToChart": "← Mein Geburtshoroskop",
+    "combo.createMyChart": "+ Mein Horoskop erstellen",
+    "combo.skyWheelTitle": "12-Rashi Gochara-Himmelsrad",
+    "combo.skyWheelSub": "Sonnenaufgangs-Transite & Werte — Rashi anklicken",
+    "combo.radarTitle": "5-Achsen-Profil",
+    "combo.trendTitle": "Zeitraum-Verlauf",
+    "combo.trendDaySub": "Nächste 7 Sonnenaufgänge · Chandrashtama & Hochphasen",
+    "combo.trendMonthSub": "Monatskurve · 15 Sonnenaufgangs-Werte",
+    "combo.trendYearSub": "12-Monatskurve · Guru, Shani & Jahreswelle"
   },
   "astro": {
     "grahas": [

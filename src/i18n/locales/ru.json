@@ -128,7 +128,20 @@
     "combo.protectDim": "Защита",
     "combo.lensRashiNak": "Раши × Накшатра (36)",
     "combo.lensRashiDasha": "Раши × Даша (108)",
-    "combo.lensNak5d": "27 Накшатр × 5D"
+    "combo.lensNak5d": "27 Накшатр × 5D",
+    "ob.collectiveBadge": "Без данных о рождении",
+    "ob.collectiveTitle": "Изучить общую матрицу Раши × Накшатра × Даша",
+    "ob.collectiveSub": "Откройте полноэкранную общую матрицу всех 36 сочетаний Раши×Звезда, 108 периодов Даша и регионов без создания профиля.",
+    "ob.collectiveBtn": "Открыть на весь экран →",
+    "combo.backToChart": "← Моя карта",
+    "combo.createMyChart": "+ Создать мою карту",
+    "combo.skyWheelTitle": "Колесо общих транзитов (12 Раши)",
+    "combo.skyWheelSub": "Планеты на восходе и баллы знаков — нажмите на Раши",
+    "combo.radarTitle": "Профиль 5 сфер жизни",
+    "combo.trendTitle": "Динамика периода",
+    "combo.trendDaySub": "Следующие 7 восходов · спады Чандраштама и пики",
+    "combo.trendMonthSub": "Кривая месяца · 15 точек восхода",
+    "combo.trendYearSub": "Годовая кривая · Юпитер, Сатурн и сезоны"
   },
   "astro": {
     "grahas": [

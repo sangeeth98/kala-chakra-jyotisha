@@ -121,7 +121,20 @@
     "combo.protectDim": "जपा",
     "combo.lensRashiNak": "रास × नक्षत्र (36)",
     "combo.lensRashiDasha": "रास × दशा (108)",
-    "combo.lensNak5d": "27 नक्षत्रे × 5"
+    "combo.lensNak5d": "27 नक्षत्रे × 5",
+    "ob.collectiveBadge": "जन्म माहिती आवश्यक नाही",
+    "ob.collectiveTitle": "आजचा सामूहिक राशी × नक्षत्र × दशा तक्ता पहा",
+    "ob.collectiveSub": "जन्मकुंडली न भरता सर्व 36 राशी×नक्षत्र गट, 108 दशा योग व जागतिक प्रदेश पूर्ण-स्क्रीनवर पहा.",
+    "ob.collectiveBtn": "पूर्ण-स्क्रीन तक्ता उघडा →",
+    "combo.backToChart": "← माझी कुंडली",
+    "combo.createMyChart": "+ माझी कुंडली बनवा",
+    "combo.skyWheelTitle": "12-राशी सामूहिक गोचर चक्र",
+    "combo.skyWheelSub": "सूर्योदय ग्रह व राशी गुण — कोणत्याही राशीवर क्लिक करा",
+    "combo.radarTitle": "5-आयाम आकार",
+    "combo.trendTitle": "कालावधी प्रवाह",
+    "combo.trendDaySub": "पुढील 7 सूर्योदय · चंद्राष्टम व शुभ दिवस",
+    "combo.trendMonthSub": "मासिक प्रवाह · 15 सूर्योदय नमुने",
+    "combo.trendYearSub": "12-मासिक प्रवाह · गुरू, शनी प्रभाव"
   },
   "astro": {
     "grahas": [

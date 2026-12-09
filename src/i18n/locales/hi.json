@@ -241,7 +241,20 @@
     "combo.lensNak5d": "27 नक्षत्र × 5 आयाम",
     "combo.dashaPatternTitle": "विंशोत्तरी दशा क्रम (जन्म स्वामी → 9 दशाएं)",
     "combo.dashaPatternSub": "किसी भी दशा स्वामी पर क्लिक करें",
-    "combo.guidanceTitle": "ध्यान एवं सावधानी मार्गदर्शन"
+    "combo.guidanceTitle": "ध्यान एवं सावधानी मार्गदर्शन",
+    "ob.collectiveBadge": "जन्म विवरण आवश्यक नहीं",
+    "ob.collectiveTitle": "आज का सामूहिक राशि × नक्षत्र × दशा मैट्रिक्स देखें",
+    "ob.collectiveSub": "बिना जन्म कुंडली डाले सभी 36 राशि×नक्षत्र समूह, 108 दशा योग और वैश्विक क्षेत्र पूर्ण-स्क्रीन में देखें।",
+    "ob.collectiveBtn": "पूर्ण-स्क्रीन मैट्रिक्स खोलें →",
+    "combo.backToChart": "← मेरी कुंडली",
+    "combo.createMyChart": "+ मेरी कुंडली बनाएं",
+    "combo.skyWheelTitle": "12-राशि सामूहिक गोचर चक्र",
+    "combo.skyWheelSub": "सूर्योदय ग्रह व राशि स्कोर — किसी राशि पर क्लिक करें",
+    "combo.radarTitle": "5-आयाम संतुलन",
+    "combo.trendTitle": "अवधि प्रवाह वक्र",
+    "combo.trendDaySub": "अगले 7 सूर्योदय · चंद्राष्टम व श्रेष्ठ दिन देखें",
+    "combo.trendMonthSub": "मासिक प्रवाह · 15 सूर्योदय नमूने",
+    "combo.trendYearSub": "12-मासिक प्रवाह · गुरु, शनि व मौसमी तरंग"
   },
   "astro": {
     "grahas": [

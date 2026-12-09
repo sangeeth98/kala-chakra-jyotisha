@@ -421,15 +421,19 @@ export function computeCollectiveMatrix({year, month, day, period = 'day', regio
       return {lord, score, lordHouse, tier};
     });
 
+    const rDims = {
+      artha: Math.round(clamp(artha, 20, 96)),
+      dharma: Math.round(clamp(dharma, 20, 96)),
+      kama: Math.round(clamp(kama, 20, 96)),
+      moksha: Math.round(clamp(moksha, 20, 96)),
+      vitality: Math.round(clamp(vitality, 20, 96)),
+    };
+    const score = Math.round((rDims.artha + rDims.dharma + rDims.kama + rDims.moksha + rDims.vitality) / 5);
+
     return {
       rashi: r,
-      dims: {
-        artha: Math.round(clamp(artha, 20, 96)),
-        dharma: Math.round(clamp(dharma, 20, 96)),
-        kama: Math.round(clamp(kama, 20, 96)),
-        moksha: Math.round(clamp(moksha, 20, 96)),
-        vitality: Math.round(clamp(vitality, 20, 96)),
-      },
+      score,
+      dims: rDims,
       shaniH,
       guruH,
       rahuH,
@@ -635,4 +639,71 @@ export function computeCollectiveMatrix({year, month, day, period = 'day', regio
     regionalComparison,
     hasRegionalShift: distinctNaks > 1 || distinctChandra > 1 || distinctTithis > 1,
   };
+}
+
+// Fast on-demand trajectory curve for a single selected Rashi × Nakshatra combo:
+// - Day / Week: 7-day daily curve starting at anchorDate (shows when Chandrashtama/Vadha clears!)
+// - Month: 15 bi-daily samples across the month
+// - Year: 12 monthly samples across the calendar year
+export function computeComboTrajectory({rashi, nakshatra, anchorDate, period = 'day', region}) {
+  const reg = region || REGIONAL_PRESETS[0];
+  const {year, month, day} = anchorDate;
+  const ayan = reg.ayanamsha || 'lahiri';
+  const baseSr = computeLocalSunriseJD(year, month, day, reg.lat, reg.lon, reg.tz);
+  const pts = [];
+
+  const lunarW = period === 'year' ? 0.3 : period === 'month' ? 0.65 : 1.0;
+  const fastW = period === 'year' ? 0.55 : 0.78;
+  const slowW = period === 'year' ? 1.15 : 0.65;
+
+  const evalPoint = (jd, label, isAnchor = false) => {
+    const raw = rawSiderealLongitudes(jd, ayan);
+    const rashis = raw.map((p) => Math.floor(p.lon / 30));
+    const moonNak = Math.floor(raw[1].lon / (360 / 27));
+    const h = rashis.map((tr) => mod(tr - rashi, 12) + 1);
+    const e = rashis.map((tr, gIdx) => gocharaHouseEffect(gIdx, h[gIdx]) + skyDignityFactor(gIdx, tr, raw[gIdx].retro) * 0.4);
+    const tIdx = mod(moonNak - nakshatra, 9);
+    const tInfo = TARABALA_INFO[tIdx];
+    const taraBoost = tInfo.quality === 'good' ? (tIdx === 8 || tIdx === 5 ? 11 : 8) : tInfo.quality === 'caution' ? (tIdx === 6 ? -12 : -9) : -1;
+
+    const baseScore =
+      62 +
+      (e[4] * 12 + e[6] * 10 + e[7] * 4 + e[8] * 3) * slowW +
+      (e[0] * 7 + e[2] * 5 + e[3] * 5 + e[5] * 6) * fastW +
+      (e[1] * 10 + taraBoost * 0.72) * lunarW;
+
+    return {
+      label,
+      score: Math.round(clamp(baseScore, 18, 97)),
+      chandrashtama: h[1] === 8,
+      taraNum: tInfo.num,
+      taraQuality: tInfo.quality,
+      isAnchor,
+    };
+  };
+
+  if (period === 'day' || period === 'week') {
+    for (let i = 0; i < 7; i++) {
+      const jd = baseSr.jd + i;
+      const c = fromJulianDay(jd, reg.tz);
+      pts.push(evalPoint(jd, `${c.day} ${c.monthYear.slice(0, 3)}`, i === 0));
+    }
+  } else if (period === 'month') {
+    const dim = new Date(year, month, 0).getDate();
+    const firstSr = computeLocalSunriseJD(year, month, 1, reg.lat, reg.lon, reg.tz);
+    const step = dim / 15;
+    for (let i = 0; i < 15; i++) {
+      const jd = firstSr.jd + i * step;
+      const c = fromJulianDay(jd, reg.tz);
+      pts.push(evalPoint(jd, `${c.day}`, Math.abs(c.day - day) <= 1));
+    }
+  } else {
+    for (let m = 1; m <= 12; m++) {
+      const sr = computeLocalSunriseJD(year, m, 15, reg.lat, reg.lon, reg.tz);
+      const c = fromJulianDay(sr.jd, reg.tz);
+      pts.push(evalPoint(sr.jd, c.monthYear.slice(0, 3), m === month));
+    }
+  }
+
+  return pts;
 }

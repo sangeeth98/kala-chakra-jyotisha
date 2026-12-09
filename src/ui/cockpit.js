@@ -30,7 +30,6 @@ import {createProfileRoller} from './profile-roller.js';
 import {getDimPalette, isDarkTheme, themeLabel} from './theme.js';
 import {createTimelineSeeker} from './timeline-seeker.js';
 import {renderCalendarView} from './view-calendar.js';
-import {renderCombosView} from './view-combos.js';
 import {renderDashasView} from './view-dashas.js';
 import {renderObservatoryView} from './view-observatory.js';
 import {renderSpouseView} from './view-spouse.js';
@@ -378,10 +377,13 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     else if (openDrawer === 'calendar') renderCalendarView(host, appState, actions);
     else if (openDrawer === 'dashas') renderDashasView(host, appState, actions);
     else if (openDrawer === 'spouse') renderSpouseView(host, appState, actions);
-    else if (openDrawer === 'combos') renderCombosView(host, appState, actions);
   }
 
   function setDrawer(name) {
+    if (name === 'combos') {
+      actions.openCombosFullscreen();
+      return;
+    }
     openDrawer = name === 'stage' || !name ? null : name;
     profileRoller.close();
     if (openDrawer) {

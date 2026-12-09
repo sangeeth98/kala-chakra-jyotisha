@@ -241,7 +241,20 @@
     "combo.lensNak5d": "27 நட்சத்திரம் × 5 பரிமாணம்",
     "combo.dashaPatternTitle": "விம்சோத்தரி தசை வரிசை (பிறப்பு அதிபதி → 9 தசைகள்)",
     "combo.dashaPatternSub": "எந்த தசை அதிபதியையும் தேர்வு செய்க",
-    "combo.guidanceTitle": "கவனம் & வழிகாட்டுதல்"
+    "combo.guidanceTitle": "கவனம் & வழிகாட்டுதல்",
+    "ob.collectiveBadge": "பிறப்பு விவரம் தேவையில்லை",
+    "ob.collectiveTitle": "இன்றைய பொது ராசி × நட்சத்திர × தசா அட்டவணையை ஆராயுங்கள்",
+    "ob.collectiveSub": "பிறப்பு ஜாதகம் உள்ளிடாமலேயே 36 ராசி×நட்சத்திர கூட்டங்கள், 108 தசா நிலைகள் & உலக பிராந்தியங்களை முழுத்திரையில் காண்க.",
+    "ob.collectiveBtn": "முழுத்திரை அட்டவணை →",
+    "combo.backToChart": "← என் ஜாதகம்",
+    "combo.createMyChart": "+ என் ஜாதகம் உருவாக்கு",
+    "combo.skyWheelTitle": "12-ராசி பொது கோசார சக்கரம்",
+    "combo.skyWheelSub": "சூரிய உதய கிரகங்கள் & ராசி மதிப்பெண் — ராசியை அழுத்தவும்",
+    "combo.radarTitle": "5-பரிமாண வடிவம்",
+    "combo.trendTitle": "காலப் போக்கு வரைபடம்",
+    "combo.trendDaySub": "அடுத்த 7 நாட்கள் · சந்திராஷ்டமம் & உச்ச நாட்கள்",
+    "combo.trendMonthSub": "மாதப் போக்கு · 15 சூரிய உதய அளவீடுகள்",
+    "combo.trendYearSub": "12-மாதப் போக்கு · குரு, சனி & பருவ மாற்றம்"
   },
   "astro": {
     "grahas": [

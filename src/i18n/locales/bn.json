@@ -121,7 +121,20 @@
     "combo.protectDim": "সুরক্ষা",
     "combo.lensRashiNak": "রাশি × নক্ষত্র (36)",
     "combo.lensRashiDasha": "রাশি × দশা (108)",
-    "combo.lensNak5d": "27 নক্ষত্র × 5"
+    "combo.lensNak5d": "27 নক্ষত্র × 5",
+    "ob.collectiveBadge": "জন্মতথ্য প্রয়োজন নেই",
+    "ob.collectiveTitle": "আজকের সামগ্রিক রাশি × নক্ষত্র × দশা ম্যাট্রিক্স দেখুন",
+    "ob.collectiveSub": "জন্মকুণ্ডলী ছাড়াই ৩৬টি রাশি×নক্ষত্র গোষ্ঠী, ১০৮টি দশা যোগ ও আঞ্চলিক সূর্যোদয় পূর্ণ-স্ক্রিনে দেখুন।",
+    "ob.collectiveBtn": "পূর্ণ-স্ক্রিন ম্যাট্রিক্স →",
+    "combo.backToChart": "← আমার কুণ্ডলী",
+    "combo.createMyChart": "+ আমার কুণ্ডলী তৈরি করুন",
+    "combo.skyWheelTitle": "১২-রাশি সামগ্রিক গোচর চক্র",
+    "combo.skyWheelSub": "সূর্যোদয়ের গ্রহ ও রাশি স্কোর — যেকোনো রাশিতে ক্লিক করুন",
+    "combo.radarTitle": "৫-মাত্রিক ভারসাম্য",
+    "combo.trendTitle": "সময়রেখার প্রবাহ",
+    "combo.trendDaySub": "পরবর্তী ৭ সূর্যোদয় · চন্দ্রাষ্টম ও শুভ দিন",
+    "combo.trendMonthSub": "মাসিক প্রবাহ · ১৫টি সূর্যোদয় নমুনা",
+    "combo.trendYearSub": "১২-মাসের প্রবাহ · বৃহস্পতি ও শনি প্রভাব"
   },
   "astro": {
     "grahas": [
