@@ -4,7 +4,7 @@
 //   2) Birth Chart Onboarding & Profile Editor location search (instant offline search across all countries,
 //      4,963 native administrative subdivisions, and on-demand per-country city/district shards)
 
-import {estimateTimezone, GAZETTEER} from './places.js';
+import {estimateTimezone} from './places.js';
 
 let corePromise = null;
 let coreCache = null;
@@ -247,26 +247,6 @@ export function searchGeoAtlas(query, {limit = 16, includeCountries = true, ccFi
     }
   }
 
-  // 4. Always also scan built-in GAZETTEER (instant offline hubs even before shards load)
-  for (const g of GAZETTEER) {
-    const hay = `${g.name} ${g.region}`.toLowerCase();
-    const pos = hay.indexOf(q);
-    if (pos >= 0) {
-      hits.push({
-        score: (pos === 0 ? 3 : 22) + pos,
-        kind: 'city',
-        key: `gaz:${g.id}`,
-        cc: '',
-        name: g.name.split(',')[0].trim(),
-        label: g.name,
-        subtitle: `Hub · ${g.region}`,
-        lat: g.lat,
-        lon: g.lon,
-        tz: g.tz,
-      });
-    }
-  }
-
   hits.sort((a, b) => a.score - b.score || a.label.localeCompare(b.label));
   // Deduplicate by close label + coordinates
   const out = [];
@@ -320,7 +300,7 @@ export function resolveTargetsToLocations(targets, core = coreCache) {
           }
         }
       } else {
-        for (const g of GAZETTEER.slice(0, 36)) nodes.push(g);
+        nodes.push({id: 'IN', name: 'New Delhi, India', region: 'India', cc: 'IN', lat: 28.61, lon: 77.21, tz: 5.5});
       }
       continue;
     }
@@ -352,14 +332,15 @@ export function resolveTargetsToLocations(targets, core = coreCache) {
     }
 
     if (t.kind === 'admin') {
-      // If city shard for this country is loaded, sample up to 6 cities inside this state/prefecture for local precision!
+      // Sample geographically spread cities across longitude/latitude inside this state/prefecture
       const sh = cityShardCache.get(t.cc);
       const stateCities = sh?.byState.get(t.code) || [];
       if (stateCities.length >= 2) {
+        const sortedGeo = [...stateCities].sort((a, b) => a.lon - b.lon || a.lat - b.lat);
         const cap = list.length === 1 ? 8 : 3;
-        const step = stateCities.length / Math.min(cap, stateCities.length);
-        for (let k = 0; k < Math.min(cap, stateCities.length); k++) {
-          const ct = stateCities[Math.floor(k * step)];
+        const take = Math.min(cap, sortedGeo.length);
+        for (let k = 0; k < take; k++) {
+          const ct = sortedGeo[Math.floor(((k + 0.5) * sortedGeo.length) / take)];
           nodes.push({
             id: ct.id,
             name: `${ct.name}, ${t.name}, ${t.countryName || t.cc}`,
@@ -403,7 +384,7 @@ export function resolveTargetsToLocations(targets, core = coreCache) {
     if (unique.some((u) => u.name === n.name)) continue;
     unique.push(n);
   }
-  if (!unique.length) return [GAZETTEER[0]];
+  if (!unique.length) return [{id: 'IN', name: 'New Delhi, India', region: 'India', cc: 'IN', lat: 28.61, lon: 77.21, tz: 5.5}];
   if (unique.length <= 48) return unique;
   const out = [];
   for (let i = 0; i < 48; i++) out.push(unique[Math.floor((i * unique.length) / 48)]);

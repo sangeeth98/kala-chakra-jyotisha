@@ -579,85 +579,93 @@ function mountFinderTab(host, appState, actions) {
       </div>
 
       <div class="grid-2">
-        <section class="card finder-hero-best" aria-label="Predicted Absolute Best Hypothetical Match">
+        <section class="card finder-hero-best" aria-label="Strongest Regional Compatibility Cohort Window">
           <div class="card-head">
             <div>
-              <span class="badge badge-good">ABSOLUTE BEST MATCH (+${liftPts} PTS ABOVE AVG)</span>
-              <h3 style="font-size:16px;font-weight:800;margin-top:5px">${best.placeName}</h3>
-              <div class="card-subtitle">Born ${best.displayDate} at ${best.timeStr} local · ${formatAgeGap(best.ageGap)}</div>
+              <span class="badge badge-good">STRONGEST COHORT WINDOW (+${liftPts} PTS ABOVE AVG)</span>
+              <h3 style="font-size:15.5px;font-weight:800;margin-top:5px">${best.regionSummary}</h3>
+              <div class="card-subtitle">Born <b>${best.dateWindow}</b> · <b>${best.timeWindow}</b> (${formatAgeGap(best.ageGap)})</div>
             </div>
             <div style="text-align:end">
-              <div class="finder-big-score" style="color:var(--good)">${best.score}</div>
-              <div style="font-size:10.5px;font-weight:700;color:var(--ink-mute)">OLS ŷ = ${best.predY}</div>
+              <div class="finder-big-score" style="color:var(--good)">${best.scoreHigh}</div>
+              <div style="font-size:10.5px;font-weight:700;color:var(--ink-mute)">Band ${best.scoreRange} · ŷ ${best.predY}</div>
             </div>
           </div>
 
-          <div class="grid-metrics" style="font-size:12px">
+          <p style="margin:0 0 10px;font-size:12.5px;color:var(--ink-sec);line-height:1.45">
+            People born across <b>${best.regionSummary}</b> during <b>${best.dateWindow}</b> around <b>${best.timeWindow}</b> (${best.favorableLagnas.join(' / ')} Lagna band) hit ${best.cohortHits} high-affinity windows with ${best.kujaLabel.toLowerCase()}.
+          </p>
+
+          <div class="finder-hero-metrics">
             <div class="metric-tile">
-              <div class="metric-k">ASHTAKOOTA</div>
-              <div class="metric-v">${best.guna36} / 36</div>
-              <div class="metric-s">Guna Milan</div>
+              <div class="metric-k">ASHTAKOOTA BAND</div>
+              <div class="metric-v">${best.gunaRange} / 36</div>
+              <div class="metric-s">Guna Milan range</div>
             </div>
             <div class="metric-tile">
-              <div class="metric-k">LAGNA &amp; D-9</div>
-              <div class="metric-v">${best.lagnaName}</div>
+              <div class="metric-k">FAVORABLE LAGNAS</div>
+              <div class="metric-v" style="font-size:13px">${best.favorableLagnas.slice(0, 2).join(' · ')}</div>
               <div class="metric-s">D-9: ${best.navLagnaName}</div>
             </div>
             <div class="metric-tile">
-              <div class="metric-k">JANMA STAR</div>
+              <div class="metric-k">PEAK JANMA STAR</div>
               <div class="metric-v">${best.nakshatraName} P${best.pada}</div>
               <div class="metric-s">${best.moonRashiName} Rashi</div>
             </div>
             <div class="metric-tile">
               <div class="metric-k">KUJA BALANCE</div>
-              <div class="metric-v" style="font-size:12.5px">${best.kujaLabel.split(' ')[0]}</div>
+              <div class="metric-v" style="font-size:13px">${best.kujaLabel.includes('Balanced') ? 'Balanced' : best.kujaLabel.includes('No Kuja') ? 'Clear' : 'Review'}</div>
               <div class="metric-s">${best.kujaLabel}</div>
             </div>
           </div>
 
           <div class="row" style="justify-content:flex-end;margin-top:12px">
-            <button type="button" class="btn btn-primary btn-sm" data-sim-kind="best">Inspect Full 36-Pt &amp; Joint Timeline →</button>
+            <button type="button" class="btn btn-primary btn-sm" data-sim-kind="best">Inspect Representative Chart →</button>
           </div>
         </section>
 
-        <section class="card finder-hero-avg" aria-label="Predicted Average Baseline Match">
+        <section class="card finder-hero-avg" aria-label="Typical Population Baseline Cohort">
           <div class="card-head">
             <div>
-              <span class="badge badge-blue">POPULATION AVERAGE BASELINE (50TH PERCENTILE)</span>
-              <h3 style="font-size:16px;font-weight:800;margin-top:5px">${average.placeName}</h3>
-              <div class="card-subtitle">Representative chart: ${average.displayDate} · ${average.timeStr} · ${formatAgeGap(average.ageGap)}</div>
+              <span class="badge badge-blue">TYPICAL POPULATION COHORT (50TH PERCENTILE)</span>
+              <h3 style="font-size:15.5px;font-weight:800;margin-top:5px">${average.regionSummary}</h3>
+              <div class="card-subtitle">Typical window: <b>${average.dateWindow}</b> · <b>${average.timeWindow}</b></div>
             </div>
             <div style="text-align:end">
               <div class="finder-big-score" style="color:var(--blue)">${summary.meanScore}</div>
-              <div style="font-size:10.5px;font-weight:700;color:var(--ink-mute)">σ = ±${summary.stdScore} · ŷ = ${summary.predAvgY}</div>
+              <div style="font-size:10.5px;font-weight:700;color:var(--ink-mute)">σ = ±${summary.stdScore} · ŷ ${summary.predAvgY}</div>
             </div>
           </div>
 
-          <div class="grid-metrics" style="font-size:12px">
+          <p style="margin:0 0 10px;font-size:12.5px;color:var(--ink-sec);line-height:1.45">
+            An average profile across your selected region &amp; age span scores <b>${Math.max(10, summary.meanScore - summary.stdScore * 0.5).toFixed(0)} – ${Math.min(99, summary.meanScore + summary.stdScore * 0.5).toFixed(0)}</b> with ~<b>${summary.meanGuna}/36</b> Gunas. Top 10% cohorts clear <b>${summary.p90}+</b>.
+          </p>
+
+          <div class="finder-hero-metrics">
             <div class="metric-tile">
               <div class="metric-k">AVG ASHTAKOOTA</div>
               <div class="metric-v">${summary.meanGuna} / 36</div>
               <div class="metric-s">Sampled: ${average.guna36}/36</div>
             </div>
             <div class="metric-tile">
-              <div class="metric-k">LAGNA &amp; D-9</div>
+              <div class="metric-k">SAMPLE LAGNA &amp; D-9</div>
               <div class="metric-v">${average.lagnaName}</div>
               <div class="metric-s">D-9: ${average.navLagnaName}</div>
             </div>
             <div class="metric-tile">
-              <div class="metric-k">JANMA STAR</div>
+              <div class="metric-k">SAMPLE STAR</div>
               <div class="metric-v">${average.nakshatraName} P${average.pada}</div>
               <div class="metric-s">${average.moonRashiName} Rashi</div>
             </div>
             <div class="metric-tile">
-              <div class="metric-k">SCORE RANGE</div>
+              <div class="metric-k">FULL RANGE</div>
               <div class="metric-v">${summary.minScore} – ${summary.maxScore}</div>
-              <div class="metric-s">90th pct: ${summary.p90}</div>
+              <div class="metric-s">Top 10%: ${summary.p90}+</div>
             </div>
           </div>
 
           <div class="row" style="justify-content:flex-end;margin-top:12px">
-            <button type="button" class="btn btn-sm" data-sim-kind="avg">Compare Baseline in Partner View →</button>
+            <button type="button" class="btn btn-sm" data-sim-kind="avg">Compare Baseline Chart →</button>
           </div>
         </section>
       </div>
@@ -699,24 +707,24 @@ function mountFinderTab(host, appState, actions) {
         </div>
       </section>
 
-      <section class="card" aria-label="Top Ranked Hypothetical Spouse Profiles">
+      <section class="card" aria-label="Top Ranked Regional Birth Cohort Windows">
         <div class="card-head">
           <div>
-            <h3 class="card-title">Top ${topMatches.length} Diverse Hypothetical Profiles</h3>
-            <div class="card-subtitle">Click any row to inspect its full 36-point Kundali &amp; Joint Life Timeline</div>
+            <h3 class="card-title">Top ${topMatches.length} Favorable Birth Cohort Windows</h3>
+            <div class="card-subtitle">Date ranges, local birth-time bands, and strongest matching districts/states — click any cohort to inspect a representative chart</div>
           </div>
         </div>
-        <div class="table-wrap" tabindex="0" role="region" aria-label="Top Hypothetical Profiles">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Top Regional Birth Cohort Windows">
           <table class="data-table stackable">
             <thead>
               <tr>
                 <th>#</th>
-                <th>Birth Date &amp; Time</th>
-                <th>District / Region</th>
-                <th>Age Gap</th>
-                <th>Lagna · Janma Star</th>
-                <th>Guna /36</th>
-                <th>Score (ŷ)</th>
+                <th>Birth Date Window</th>
+                <th>Local Time Band</th>
+                <th>Top Matching Region(s)</th>
+                <th>Lagna Band · Peak Star</th>
+                <th>Guna Band</th>
+                <th>Score Band (ŷ)</th>
                 <th>Action</th>
               </tr>
             </thead>
@@ -726,13 +734,13 @@ function mountFinderTab(host, appState, actions) {
                   (m, i) => `
                 <tr>
                   <th data-label="#">#${i + 1}</th>
-                  <td data-label="Date &amp; Time"><b>${m.displayDate}</b> <span class="mono" style="color:var(--ink-mute)">${m.timeStr}</span></td>
-                  <td data-label="Location">${m.placeName}</td>
-                  <td data-label="Age Gap"><span class="badge badge-mute">${formatAgeGap(m.ageGap)}</span></td>
-                  <td data-label="Chart">${m.lagnaName} Lagna · <b>${m.nakshatraName} P${m.pada}</b></td>
-                  <td data-label="Ashtakoota"><b>${m.guna36}</b> / 36</td>
-                  <td data-label="Score"><b style="color:var(--good)">${m.score}</b> <span style="color:var(--ink-mute);font-size:11px">(ŷ ${m.predY})</span></td>
-                  <td data-label="Simulate"><button type="button" class="btn btn-sm btn-primary" data-sim-idx="${i}">Inspect Chart</button></td>
+                  <td data-label="Date Window"><b>${m.dateWindow}</b> <span class="badge badge-mute" style="margin-inline-start:4px">${formatAgeGap(m.ageGap)}</span></td>
+                  <td data-label="Time Band"><span class="mono" style="font-size:11.5px;font-weight:700">${m.timeWindow}</span></td>
+                  <td data-label="Region(s)">${m.regionSummary}</td>
+                  <td data-label="Chart Band">${m.favorableLagnas.slice(0, 2).join('/')} · <b>${m.nakshatraName} P${m.pada}</b></td>
+                  <td data-label="Ashtakoota"><b>${m.gunaRange}</b> / 36</td>
+                  <td data-label="Score"><b style="color:var(--good)">${m.scoreRange}</b> <span style="color:var(--ink-mute);font-size:11px">(ŷ ${m.predY})</span></td>
+                  <td data-label="Simulate"><button type="button" class="btn btn-sm btn-primary" data-sim-idx="${i}">Sample Chart</button></td>
                 </tr>`,
                 )
                 .join('')}
@@ -1180,7 +1188,11 @@ function renderAnalysisTab(host, appState, actions) {
       ${
         isSimulatedSpouse
           ? `<div class="daily-banner">
-              <span><b>Hypothetical Simulation:</b> Viewing discovered profile <b>${spouseProfile.birth.name}</b> (${spouseProfile.birth.date} ${spouseProfile.birth.time}, ${spouseProfile.birth.placeName}).</span>
+              <span><b>Cohort Sample Simulation:</b> ${
+                spouseProfile.birth.hypotheticalMeta?.dateWindow
+                  ? `<b>${spouseProfile.birth.hypotheticalMeta.regionSummary}</b> · Window <b>${spouseProfile.birth.hypotheticalMeta.dateWindow}</b> (${spouseProfile.birth.hypotheticalMeta.timeWindow}) — sample chart ${spouseProfile.birth.date} ${spouseProfile.birth.time}.`
+                  : `Viewing representative profile <b>${spouseProfile.birth.name}</b> (${spouseProfile.birth.date} ${spouseProfile.birth.time}, ${spouseProfile.birth.placeName}).`
+              }</span>
               <div class="row" style="gap:6px">
                 <button type="button" class="btn btn-sm" id="spBackFinder">← Back to Lab</button>
                 <button type="button" class="btn btn-primary btn-sm" id="spSaveSim">Save as Partner</button>

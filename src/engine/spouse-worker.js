@@ -43,7 +43,7 @@ self.addEventListener('message', async (e) => {
     const ex = await ensureWasm(wasmUrl || './assets/synastry_search.wasm');
     const cfgPtr = ex.alloc_f64(12);
     const locsPtr = ex.alloc_f64(numLocs * 3);
-    const outPtr = ex.alloc_f64(1400);
+    const outPtr = ex.alloc_f64(1600);
 
     try {
       new Float64Array(ex.memory.buffer, cfgPtr, 12).set(cfg);
@@ -51,7 +51,7 @@ self.addEventListener('message', async (e) => {
 
       const evaluated = ex.run_spouse_search(cfgPtr, locsPtr, numLocs, outPtr);
       // Copy output out of WASM linear memory before freeing
-      const outCopy = new Float64Array(new Float64Array(ex.memory.buffer, outPtr, 1400));
+      const outCopy = new Float64Array(new Float64Array(ex.memory.buffer, outPtr, 1600));
       const elapsedMs = performance.now() - t0;
 
       self.postMessage(
@@ -68,7 +68,7 @@ self.addEventListener('message', async (e) => {
     } finally {
       ex.free_f64(cfgPtr, 12);
       ex.free_f64(locsPtr, numLocs * 3);
-      ex.free_f64(outPtr, 1400);
+      ex.free_f64(outPtr, 1600);
     }
   } catch (err) {
     self.postMessage({

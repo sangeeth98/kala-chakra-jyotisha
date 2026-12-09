@@ -3,8 +3,8 @@
 // or enter a real Partner's birth chart, with district/city search + interactive map picker.
 
 import {loadGeoCore, searchGeoAtlas} from '../engine/geo-atlas.js';
-import {estimateTimezone, reverseGeocode, searchLocalPlaces, searchRemotePlaces} from '../engine/places.js';
-import {createMapPicker} from './map-picker.js';
+import {estimateTimezone, reverseGeocode, searchRemotePlaces} from '../engine/places.js';
+import {createGlobe3D} from './globe-3d.js';
 import {createRegionCascade} from './region-cascade.js';
 
 export function wireLightDismiss(dlg) {
@@ -110,27 +110,32 @@ export function createBirthModal({onSave, onSwitchProfile, onDeleteProfile}) {
   let debounceTimer = null;
   let revGeoSeq = 0;
 
-  const map = createMapPicker($('#bmMapHost'), {
-    lat: 20.5937,
-    lon: 78.9629,
-    zoom: 5,
-    onPick: async (lat, lon) => {
+  const globe = createGlobe3D($('#bmMapHost'), {
+    mode: 'single',
+    compact: true,
+    onPickLocation: async ({lat, lon, name, tz, cc}) => {
       const seq = ++revGeoSeq;
       $('#bmLat').value = lat.toFixed(4);
       $('#bmLon').value = lon.toFixed(4);
+      if (name && Number.isFinite(tz)) {
+        $('#bmPlaceLabel').value = name;
+        $('#bmTz').value = tz;
+        return;
+      }
       $('#bmTz').value = estimateTimezone(lat, lon);
       $('#bmPlaceLabel').value = `Locating (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)...`;
       const rev = await reverseGeocode(lat, lon);
       if (seq !== revGeoSeq) return;
       $('#bmPlaceLabel').value = rev.name;
       $('#bmTz').value = rev.tz;
+      if (cc) globe.setState({inspectCc: cc});
     },
   });
 
   loadGeoCore().catch(() => {});
   const regionCascade = createRegionCascade($('#bmCascadeHost'), {
     idPrefix: 'bmReg',
-    onPick: ({name, lat, lon, tz, zoom}) => {
+    onPick: ({name, lat, lon, tz, zoom, cc}) => {
       revGeoSeq++;
       $('#bmPlaceLabel').value = name;
       $('#bmLat').value = Number(lat).toFixed(4);
@@ -138,7 +143,8 @@ export function createBirthModal({onSave, onSwitchProfile, onDeleteProfile}) {
       $('#bmTz').value = tz;
       $('#bmPlaceSearch').value = name;
       $('#bmResults').hidden = true;
-      map.setPin(lat, lon, zoom || 8);
+      const gZoom = zoom >= 9 ? 3.8 : zoom >= 7 ? 2.8 : 2.1;
+      globe.setPin(lat, lon, gZoom, cc || null);
     },
   });
 
@@ -174,19 +180,19 @@ export function createBirthModal({onSave, onSwitchProfile, onDeleteProfile}) {
     $('#bmTz').value = p.tz;
     $('#bmPlaceSearch').value = p.name;
     $('#bmResults').hidden = true;
-    map.setPin(p.lat, p.lon, 8);
+    globe.setPin(p.lat, p.lon, 3.2, p.cc || null);
   });
 
   $('#bmPlaceSearch').addEventListener('input', () => {
     const q = $('#bmPlaceSearch').value.trim();
-    const atlasHits = searchGeoAtlas(q, {limit: 7, includeCountries: false}).map((h) => ({
+    const local = searchGeoAtlas(q, {limit: 7, includeCountries: false}).map((h) => ({
       name: h.label,
       lat: h.lat,
       lon: h.lon,
       tz: h.tz,
+      cc: h.cc || '',
       source: h.kind === 'admin' ? 'region' : 'offline',
     }));
-    const local = atlasHits.length ? atlasHits : searchLocalPlaces(q, 6);
     renderResults(local);
     clearTimeout(debounceTimer);
     if (abortCtrl) abortCtrl.abort();
@@ -205,7 +211,7 @@ export function createBirthModal({onSave, onSwitchProfile, onDeleteProfile}) {
       } else {
         $('#bmSearchStatus').textContent = local.length
           ? `Showing ${local.length} global atlas matches.`
-          : 'No matches found — browse by Country/Region below or tap the map.';
+          : 'No matches found — browse by Country/Region below or spin the 3D globe.';
       }
     }, 340);
   });
@@ -213,7 +219,7 @@ export function createBirthModal({onSave, onSwitchProfile, onDeleteProfile}) {
   const syncManualCoords = () => {
     const la = Number($('#bmLat').value);
     const lo = Number($('#bmLon').value);
-    if (Number.isFinite(la) && Number.isFinite(lo)) map.setPin(la, lo);
+    if (Number.isFinite(la) && Number.isFinite(lo)) globe.setPin(la, lo, 2.8);
   };
   $('#bmLat').addEventListener('change', syncManualCoords);
   $('#bmLon').addEventListener('change', syncManualCoords);
@@ -232,7 +238,7 @@ export function createBirthModal({onSave, onSwitchProfile, onDeleteProfile}) {
     $('#bmLat').value = isBlank ? '20.5937' : lat.toFixed(4);
     $('#bmLon').value = isBlank ? '78.9629' : lon.toFixed(4);
     $('#bmTz').value = data?.tz ?? 5.5;
-    map.setPin(lat, lon, isBlank ? 4 : 6);
+    globe.setPin(lat, lon, isBlank ? 1.5 : 2.6);
   };
 
   function renderProfileChips() {
@@ -333,7 +339,7 @@ export function createBirthModal({onSave, onSwitchProfile, onDeleteProfile}) {
         fillForm(currentData, !currentData);
         renderProfileChips();
       }
-      setTimeout(() => map.draw(), 60);
+      setTimeout(() => globe.draw(), 60);
     },
     dialog: dlg,
   };

@@ -51,7 +51,7 @@ export function createRegionCascade(container, {idPrefix, onPick}) {
         return a.name.localeCompare(b.name);
       });
       cSel.innerHTML =
-        `<option value="">Browse by country (${sorted.length})...</option>` +
+        `<option value="">Select country (${sorted.length})</option>` +
         sorted.map((c) => `<option value="${c.cc}">${c.name}</option>`).join('');
     })
     .catch(() => {});
@@ -74,7 +74,7 @@ export function createRegionCascade(container, {idPrefix, onPick}) {
     if (adms.length) {
       aSel.disabled = false;
       aSel.innerHTML =
-        `<option value="">Choose ${country.adminLabel} (${adms.length})...</option>` +
+        `<option value="">${country.adminLabel} (${adms.length})</option>` +
         adms.map((a) => `<option value="${a.code}">${a.name}</option>`).join('');
     } else {
       aSel.disabled = true;
@@ -90,6 +90,7 @@ export function createRegionCascade(container, {idPrefix, onPick}) {
       lon: country.lon,
       tz: country.tz,
       zoom: 5,
+      cc,
     });
 
     activeShard = await loadCountryCities(cc);
@@ -97,7 +98,7 @@ export function createRegionCascade(container, {idPrefix, onPick}) {
     if (!adms.length && activeShard.all.length) {
       ctSel.disabled = false;
       ctSel.innerHTML =
-        `<option value="">Choose ${country.childLabel} (${activeShard.all.length})...</option>` +
+        `<option value="">${country.childLabel} (${activeShard.all.length})</option>` +
         activeShard.all.map((ct, idx) => `<option value="${idx}">${ct.name}</option>`).join('');
     } else {
       ctSel.innerHTML = `<option value="">Choose ${country.adminLabel.toLowerCase()} first</option>`;
@@ -118,6 +119,7 @@ export function createRegionCascade(container, {idPrefix, onPick}) {
       lon: adm.lon,
       tz: adm.tz,
       zoom: 7,
+      cc,
     });
 
     if (!activeShard) activeShard = await loadCountryCities(cc);
@@ -125,7 +127,7 @@ export function createRegionCascade(container, {idPrefix, onPick}) {
     if (cities.length) {
       ctSel.disabled = false;
       ctSel.innerHTML =
-        `<option value="">Choose ${country.childLabel} (${cities.length})...</option>` +
+        `<option value="">${country.childLabel} (${cities.length})</option>` +
         cities.map((ct, idx) => `<option value="${idx}">${ct.name}</option>`).join('');
       ctSel._cities = cities;
     } else {
@@ -149,6 +151,7 @@ export function createRegionCascade(container, {idPrefix, onPick}) {
       lon: ct.lon,
       tz: ct.tz,
       zoom: 9,
+      cc,
     });
   });
 

@@ -10,7 +10,7 @@ export function createProfileRoller(container, {onSwitchProfile, onOpenManager, 
   const wrap = document.createElement('div');
   wrap.className = `prof-roller ${compact ? 'prof-roller-compact' : ''}`;
   wrap.innerHTML = `
-    <div class="prof-pill" role="button" tabindex="0" aria-label="Active profile — hover and scroll to switch, click to edit or add profiles">
+    <div class="prof-pill" role="button" tabindex="0" data-kbd="P" data-kbd-pos="bottom" aria-keyshortcuts="p" aria-label="Active profile — hover and scroll to switch, click to edit or add profiles (Key P)">
       <span class="prof-avatar" aria-hidden="true"></span>
       <span class="prof-meta">
         <span class="prof-name"></span>

@@ -1001,34 +1001,6 @@ dialog.modal::backdrop {
 }
 .search-item:hover { background: var(--accent-soft); }
 
-.map-box {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  min-block-size: 210px;
-  max-block-size: 300px;
-  border-radius: 10px;
-  overflow: hidden;
-  border: 1px solid var(--border-strong);
-  background: #dce8ee;
-  touch-action: none;
-}
-.map-box canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
-.map-controls { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 4px; }
-.map-badge {
-  position: absolute;
-  left: 8px;
-  bottom: 8px;
-  background: var(--bg-bar);
-  padding: 4px 8px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--ink);
-  border: 1px solid var(--border);
-  pointer-events: none;
-}
-
 details.astro-details {
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -1086,17 +1058,32 @@ details.astro-details summary { cursor: pointer; font-size: 12.5px; font-weight:
   min-inline-size: 0;
 }
 .ck-id-block { min-inline-size: 0; margin-inline-end: 2px; }
-.ck-title { font-size: 13.5px; font-weight: 800; letter-spacing: -0.015em; white-space: nowrap; }
+.ck-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-inline-size: 0;
+  max-inline-size: 270px;
+}
+.ck-title { font-size: 13px; font-weight: 800; letter-spacing: -0.015em; white-space: nowrap; flex-shrink: 0; }
+.ck-sub-birth {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-sec);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .ck-sub {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--ink-mute);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-inline-size: 240px;
+  max-inline-size: 270px;
 }
-@media (min-width: 1320px) {
-  .ck-sub { max-inline-size: 360px; }
+@media (min-width: 1360px) {
+  .ck-title-row, .ck-sub { max-inline-size: 425px; }
 }
 
 .ck-nav {
@@ -1433,26 +1420,6 @@ details.astro-details summary { cursor: pointer; font-size: 12.5px; font-weight:
   font-weight: 800;
   color: var(--accent);
   min-inline-size: 54px;
-}
-.ck-input-date, .ck-select {
-  font-family: inherit;
-  font-size: 12px;
-  padding: 4px 7px;
-  min-block-size: 28px;
-  border-radius: 7px;
-  border: 1px solid var(--border);
-  background: var(--ck-chip-bg);
-  color: var(--ink);
-}
-.ck-dasha-chip {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  white-space: nowrap;
 }
 .ck-tr-controls { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 
@@ -1962,60 +1929,6 @@ details.astro-details summary { cursor: pointer; font-size: 12.5px; font-weight:
 /* ============================================================================
    HYPOTHETICAL SPOUSE FINDER (RUST WASM + OLS LINEAR REGRESSION STUDIO)
    ============================================================================ */
-.spouse-mode-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-}
-.finder-scope-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.finder-scope-note {
-  font-size: 12.5px;
-  color: var(--ink-sec);
-  padding: 9px 12px;
-  border-radius: 9px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border);
-}
-.finder-chip-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  max-block-size: 148px;
-  overflow-y: auto;
-  padding: 2px 0;
-}
-.finder-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  min-block-size: 30px;
-  border-radius: 999px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-subtle);
-  color: var(--ink-sec);
-  font-family: inherit;
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.finder-chip span { font-size: 10px; opacity: 0.7; font-family: 'JetBrains Mono', monospace; }
-.finder-chip:hover { border-color: var(--accent); color: var(--ink); }
-.finder-chip.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
 .finder-time-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -2036,6 +1949,12 @@ details.astro-details summary { cursor: pointer; font-size: 12.5px; font-weight:
 }
 .finder-hero-best { border-inline-start: 4px solid var(--good); }
 .finder-hero-avg { border-inline-start: 4px solid var(--blue); }
+.finder-hero-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  font-size: 12px;
+}
 .finder-big-score {
   font-family: 'JetBrains Mono', monospace;
   font-size: 28px;
@@ -2179,6 +2098,10 @@ details.astro-details summary { cursor: pointer; font-size: 12.5px; font-weight:
   block-size: 410px;
   background: #070d1c;
   user-select: none;
+}
+.globe-stage.globe-compact {
+  min-block-size: 290px;
+  block-size: 320px;
 }
 @media (max-width: 640px) {
   .globe-stage { min-block-size: 310px; block-size: 320px; }
@@ -2458,4 +2381,104 @@ details.astro-details summary { cursor: pointer; font-size: 12.5px; font-weight:
 .geo-drill-btn:hover {
   border-color: var(--accent);
   color: var(--ink);
+}
+
+/* ============================================================================
+   KEYBOARD SHORTCUT HOVER BADGES ([data-kbd]) & HELP GUIDE REFERENCE
+   ============================================================================ */
+[data-kbd] { position: relative; }
+@media (hover: hover) {
+  [data-kbd]::after {
+    content: attr(data-kbd);
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 6px);
+    transform: translateX(-50%) translateY(3px);
+    z-index: 80;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--ck-glass-strong);
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+    color: var(--ink);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.3;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 130ms ease, transform 130ms ease;
+  }
+  [data-kbd][data-kbd-pos="bottom"]::after {
+    bottom: auto;
+    top: calc(100% + 6px);
+    transform: translateX(-50%) translateY(-3px);
+  }
+  [data-kbd]:hover::after,
+  [data-kbd]:focus-visible::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  .prof-pill.is-rolling[data-kbd]::after {
+    opacity: 0 !important;
+  }
+}
+
+.kbd-guide-box {
+  padding: 12px 14px;
+  border-radius: 11px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+.kbd-groups-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+.kbd-group-card {
+  padding: 10px 11px;
+  border-radius: 9px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+.kbd-group-title {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-sec);
+  margin-bottom: 7px;
+}
+.kbd-list { display: flex; flex-direction: column; gap: 5px; }
+.kbd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--ink-sec);
+}
+.kbd-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 20px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  background: var(--bg-subtle);
+  color: var(--ink);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.35;
 }

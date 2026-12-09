@@ -4,8 +4,8 @@
 // live district/city search, and an interactive map pin picker.
 
 import {loadGeoCore, searchGeoAtlas} from '../engine/geo-atlas.js';
-import {estimateTimezone, reverseGeocode, searchLocalPlaces, searchRemotePlaces} from '../engine/places.js';
-import {createMapPicker} from './map-picker.js';
+import {estimateTimezone, reverseGeocode, searchRemotePlaces} from '../engine/places.js';
+import {createGlobe3D} from './globe-3d.js';
 import {createRegionCascade} from './region-cascade.js';
 import {themeLabel} from './theme.js';
 
@@ -59,7 +59,7 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
           <div class="field">
             <label for="obPlaceSearch">Birth Location (City, District, State, Prefecture, or Address) <span aria-hidden="true">*</span></label>
             <input id="obPlaceSearch" name="placeSearch" class="input" type="search" placeholder="Search any city, district, state, prefecture, county (e.g., Madurai, Kyoto, Surrey, Austin)..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"/>
-            <div id="obSearchStatus" class="field-hint">Search worldwide (250 countries · 4,963 states/prefectures/counties + OpenStreetMap) or browse below.</div>
+            <div id="obSearchStatus" class="field-hint">Search worldwide (250 countries · 4,963 states/prefectures/counties + OpenStreetMap), browse below, or spin &amp; zoom the 3D globe.</div>
             <div id="obResults" class="search-results" hidden></div>
           </div>
 
@@ -125,30 +125,36 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
     $('#obLocErr').hidden = true;
   };
 
-  const map = createMapPicker($('#obMapHost'), {
-    lat: 20.5937,
-    lon: 78.9629,
-    zoom: 4,
-    onPick: async (lat, lon) => {
+  const globe = createGlobe3D($('#obMapHost'), {
+    mode: 'single',
+    compact: true,
+    onPickLocation: async ({lat, lon, name, tz, cc}) => {
       const seq = ++revGeoSeq;
-      const tz = estimateTimezone(lat, lon);
-      updateLocReadout(`Locating (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)...`, lat, lon, tz);
+      if (name && Number.isFinite(tz)) {
+        updateLocReadout(name, lat, lon, tz);
+        return;
+      }
+      const estTz = estimateTimezone(lat, lon);
+      updateLocReadout(`Locating (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)...`, lat, lon, estTz);
       const rev = await reverseGeocode(lat, lon);
       if (seq !== revGeoSeq) return;
       updateLocReadout(rev.name, lat, lon, rev.tz);
+      if (cc) globe.setState({inspectCc: cc});
     },
   });
+  globe.setPin(20.5937, 78.9629, 1.55, 'IN');
 
   // Preload open global geo atlas & wire Country -> State/Prefecture/County -> City/District selector
   loadGeoCore().catch(() => {});
   createRegionCascade($('#obCascadeHost'), {
     idPrefix: 'obReg',
-    onPick: ({name, lat, lon, tz, zoom}) => {
+    onPick: ({name, lat, lon, tz, zoom, cc}) => {
       revGeoSeq++;
       updateLocReadout(name, lat, lon, tz);
       $('#obPlaceSearch').value = name;
       $('#obResults').hidden = true;
-      map.setPin(lat, lon, zoom || 8);
+      const gZoom = zoom >= 9 ? 3.8 : zoom >= 7 ? 2.8 : 2.1;
+      globe.setPin(lat, lon, gZoom, cc || null);
     },
   });
 
@@ -181,19 +187,19 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
     updateLocReadout(p.name, p.lat, p.lon, p.tz);
     $('#obPlaceSearch').value = p.name;
     $('#obResults').hidden = true;
-    map.setPin(p.lat, p.lon, 8);
+    globe.setPin(p.lat, p.lon, 3.2, p.cc || null);
   });
 
   $('#obPlaceSearch').addEventListener('input', () => {
     const q = $('#obPlaceSearch').value.trim();
-    const atlasHits = searchGeoAtlas(q, {limit: 7, includeCountries: false}).map((h) => ({
+    const local = searchGeoAtlas(q, {limit: 7, includeCountries: false}).map((h) => ({
       name: h.label,
       lat: h.lat,
       lon: h.lon,
       tz: h.tz,
+      cc: h.cc || '',
       source: h.kind === 'admin' ? 'region' : 'offline',
     }));
-    const local = atlasHits.length ? atlasHits : searchLocalPlaces(q, 6);
     renderResults(local);
     clearTimeout(debounceTimer);
     if (abortCtrl) abortCtrl.abort();
@@ -212,7 +218,7 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
       } else {
         $('#obSearchStatus').textContent = local.length
           ? `Showing ${local.length} global atlas matches.`
-          : 'No match found — browse by Country/Region below or tap the map.';
+          : 'No match found — browse by Country/Region below or spin the 3D globe.';
       }
     }, 320);
   });
@@ -224,7 +230,7 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
     if (Number.isFinite(la) && Number.isFinite(lo)) {
       const lbl = $('#obPlaceLabel').value.trim() || `Coordinates (${la.toFixed(2)}°, ${lo.toFixed(2)}°)`;
       updateLocReadout(lbl, la, lo, Number.isFinite(tz) ? tz : estimateTimezone(la, lo));
-      map.setPin(la, lo);
+      globe.setPin(la, lo, 2.8);
     }
   };
   $('#obLat').addEventListener('change', syncManual);
@@ -265,10 +271,10 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
       if (!inp.validity.valid && !firstBad) firstBad = inp;
     }
 
-    // If user typed a city name without clicking a dropdown item, auto-resolve top local match
+    // If user typed a city name without clicking a dropdown item, auto-resolve top atlas match
     if (!hasLocation && $('#obPlaceSearch').value.trim()) {
-      const topHit = searchLocalPlaces($('#obPlaceSearch').value.trim(), 1)[0];
-      if (topHit) updateLocReadout(topHit.name, topHit.lat, topHit.lon, topHit.tz);
+      const topHit = searchGeoAtlas($('#obPlaceSearch').value.trim(), {limit: 1, includeCountries: false})[0];
+      if (topHit) updateLocReadout(topHit.label, topHit.lat, topHit.lon, topHit.tz);
     }
 
     if (!hasLocation) {
@@ -300,7 +306,7 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
     show() {
       wrap.hidden = false;
       $('#obThemeBtn').textContent = themeLabel();
-      setTimeout(() => map.draw(), 50);
+      setTimeout(() => globe.draw(), 50);
     },
     hide() {
       wrap.hidden = true;

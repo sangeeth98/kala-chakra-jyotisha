@@ -3,7 +3,7 @@
 // Multi-Frequency Segmented Rectangle Seeker (100Y / Era / Year / Month), unified Dark/Light
 // glass drawers, and 1-click Today's Pulse + AI Deep Dive.
 
-import {BHAVA_DOMAINS, clamp, GRAHAS} from '../engine/ephemeris.js';
+import {BHAVA_DOMAINS, clamp, fromJulianDay, GRAHAS} from '../engine/ephemeris.js';
 import {createChronoOdometer} from './chrono-odometer.js';
 import {computeDailyVerdict} from './daily-modal.js';
 import {renderKundali} from './kundali.js';
@@ -62,27 +62,30 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     <header class="ck-topbar">
       <div class="ck-top-left">
         <span class="brand-mark" aria-hidden="true">${brandSvg}</span>
-        <div class="ck-id-block">
-          <div class="ck-title">Kala-Chakra</div>
+        <div class="ck-id-block" id="ckIdBlock">
+          <div class="ck-title-row">
+            <span class="ck-title">Kala-Chakra</span>
+            <span id="ckBirthLine" class="ck-sub-birth"></span>
+          </div>
           <div id="ckSub" class="ck-sub"></div>
         </div>
         <div id="ckProfileHost" class="ck-profile-host"></div>
-        <button type="button" id="ckDailyBtn" class="ck-pill ck-daily-pill" title="Today's Tarabala, Chandrashtama &amp; Ask AI">Today</button>
+        <button type="button" id="ckDailyBtn" class="ck-pill ck-daily-pill" data-kbd="Y" data-kbd-pos="bottom" aria-keyshortcuts="y" title="Today's Tarabala, Chandrashtama &amp; Ask AI (Key Y)">Today</button>
       </div>
 
       <nav class="ck-nav" role="tablist" aria-label="Cockpit Views">
-        <button type="button" role="tab" class="ck-tab" data-ck-drawer="stage" aria-selected="true">${icons.observatory} <span>3D Stage</span></button>
-        <button type="button" role="tab" class="ck-tab" data-ck-drawer="timeline" aria-selected="false">${icons.timeline} <span>Timeline</span></button>
-        <button type="button" role="tab" class="ck-tab" data-ck-drawer="calendar" aria-selected="false">${icons.calendar} <span>Calendar</span></button>
-        <button type="button" role="tab" class="ck-tab" data-ck-drawer="dashas" aria-selected="false">${icons.dashas} <span>Dashas</span></button>
-        <button type="button" role="tab" class="ck-tab ck-tab-spouse" data-ck-drawer="spouse" aria-selected="false">${icons.spouse} <span>Partner</span></button>
+        <button type="button" role="tab" class="ck-tab" data-ck-drawer="stage" data-kbd="1" data-kbd-pos="bottom" aria-keyshortcuts="1" aria-selected="true">${icons.observatory} <span>3D Stage</span></button>
+        <button type="button" role="tab" class="ck-tab" data-ck-drawer="timeline" data-kbd="2" data-kbd-pos="bottom" aria-keyshortcuts="2" aria-selected="false">${icons.timeline} <span>Timeline</span></button>
+        <button type="button" role="tab" class="ck-tab" data-ck-drawer="calendar" data-kbd="3" data-kbd-pos="bottom" aria-keyshortcuts="3" aria-selected="false">${icons.calendar} <span>Calendar</span></button>
+        <button type="button" role="tab" class="ck-tab" data-ck-drawer="dashas" data-kbd="4" data-kbd-pos="bottom" aria-keyshortcuts="4" aria-selected="false">${icons.dashas} <span>Dashas</span></button>
+        <button type="button" role="tab" class="ck-tab ck-tab-spouse" data-ck-drawer="spouse" data-kbd="5" data-kbd-pos="bottom" aria-keyshortcuts="5" aria-selected="false">${icons.spouse} <span>Partner</span></button>
       </nav>
 
       <div class="ck-top-right">
-        <button type="button" id="ckThemeBtn" class="ck-pill" title="Switch Theme: Auto (Device) / Dark / Light">Auto</button>
-        <button type="button" id="ckZenBtn" class="ck-pill" aria-pressed="false" title="Hide side panels (Key H)">Zen</button>
+        <button type="button" id="ckThemeBtn" class="ck-pill" data-kbd="M" data-kbd-pos="bottom" aria-keyshortcuts="m" title="Switch Theme: Auto / Dark / Light (Key M)">Auto</button>
+        <button type="button" id="ckZenBtn" class="ck-pill" data-kbd="H" data-kbd-pos="bottom" aria-keyshortcuts="h" aria-pressed="false" title="Hide side panels (Key H)">Zen</button>
         <button type="button" id="ckReaderBtn" class="ck-pill" title="Switch to scrollable page layout">Reader</button>
-        <button type="button" id="ckHelpBtn" class="ck-pill" title="Glossary &amp; Terms (Key ?)">? Guide</button>
+        <button type="button" id="ckHelpBtn" class="ck-pill" data-kbd="?" data-kbd-pos="bottom" aria-keyshortcuts="?" title="Glossary &amp; Keyboard Shortcuts (Key ?)">? Guide</button>
       </div>
     </header>
 
@@ -123,7 +126,7 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     <aside id="ckWingRight" class="ck-wing ck-wing-right" aria-label="Kundali and Planet Telemetry">
       <section class="ck-hud-card ck-card-expandable" data-card-expand="observatory" tabindex="0" aria-label="Kundali Matrix — tap to expand Full Chart">
         <div class="ck-hud-head">
-          <div class="ck-hud-title">KUNDALI MATRIX</div>
+          <div class="ck-hud-title" data-kbd="K" title="Press K to cycle Kundali Matrix">KUNDALI MATRIX</div>
           <span class="ck-expand-cue" aria-hidden="true">⤢</span>
         </div>
         <div id="ckChartTabs" class="ck-mini-tabs"></div>
@@ -134,9 +137,9 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
 
       <section class="ck-hud-card ck-card-expandable" data-card-expand="observatory" tabindex="0" aria-label="Selected Graha Inspector — tap to expand Full Table">
         <div class="ck-hud-head">
-          <div class="ck-hud-title">SELECTED GRAHA</div>
+          <div class="ck-hud-title" data-kbd="[ / ]" title="Press [ or ] (or G) to cycle Grahas">SELECTED GRAHA</div>
           <div class="row" style="gap:4px;flex-wrap:nowrap">
-            <button type="button" id="ckFocusCamBtn" class="ck-pill ck-pill-xs" title="Focus 3D camera on planet">Focus 3D</button>
+            <button type="button" id="ckFocusCamBtn" class="ck-pill ck-pill-xs" data-kbd="F" aria-keyshortcuts="f" title="Focus 3D camera on planet (Key F)">Focus 3D</button>
             <span class="ck-expand-cue" aria-hidden="true">⤢</span>
           </div>
         </div>
@@ -147,19 +150,19 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
 
     <div id="ckStageTools" class="ck-stage-tools" aria-label="3D Stage Camera and Layer Controls">
       <div class="ck-tool-group">
-        <button type="button" class="ck-pill ck-pill-xs active" data-cam="orrery">3D</button>
-        <button type="button" class="ck-pill ck-pill-xs" data-cam="top">Top</button>
-        <button type="button" class="ck-pill ck-pill-xs" data-cam="horizon">Edge</button>
-        <button type="button" id="ckResetCam" class="ck-pill ck-pill-xs" title="Reset 360° camera orientation &amp; zoom">↺ Reset</button>
-        <button type="button" class="ck-pill ck-pill-xs" data-zoom="-110" aria-label="Zoom in">＋</button>
-        <button type="button" class="ck-pill ck-pill-xs" data-zoom="110" aria-label="Zoom out">－</button>
+        <button type="button" class="ck-pill ck-pill-xs active" data-cam="orrery" data-kbd="V" aria-keyshortcuts="v" title="3D Orrery view · Key V cycles camera">3D</button>
+        <button type="button" class="ck-pill ck-pill-xs" data-cam="top" data-kbd="V" title="Top-down view · Key V cycles camera">Top</button>
+        <button type="button" class="ck-pill ck-pill-xs" data-cam="horizon" data-kbd="V" title="Horizon edge view · Key V cycles camera">Edge</button>
+        <button type="button" id="ckResetCam" class="ck-pill ck-pill-xs" data-kbd="R" aria-keyshortcuts="r" title="Reset 360° camera orientation &amp; zoom (Key R)">↺ Reset</button>
+        <button type="button" class="ck-pill ck-pill-xs" data-zoom="-110" data-kbd="+" aria-keyshortcuts="+" aria-label="Zoom in (Key +)">＋</button>
+        <button type="button" class="ck-pill ck-pill-xs" data-zoom="110" data-kbd="-" aria-keyshortcuts="-" aria-label="Zoom out (Key -)">－</button>
       </div>
       <div class="ck-tool-group">
-        <button type="button" class="ck-pill ck-pill-xs" data-lopt="showNatal" aria-pressed="true">Natal</button>
-        <button type="button" class="ck-pill ck-pill-xs" data-lopt="showDrishti" aria-pressed="true">Drishti</button>
-        <button type="button" class="ck-pill ck-pill-xs" data-lopt="showBindus" aria-pressed="true">Bindus</button>
-        <button type="button" class="ck-pill ck-pill-xs" data-lopt="showTrails" aria-pressed="true">Trails</button>
-        <button type="button" class="ck-pill ck-pill-xs" data-lopt="alignLagnaEast" aria-pressed="true">Lagna East</button>
+        <button type="button" class="ck-pill ck-pill-xs" data-lopt="showNatal" data-kbd="N" aria-keyshortcuts="n" aria-pressed="true" title="Toggle Natal anchors (Key N)">Natal</button>
+        <button type="button" class="ck-pill ck-pill-xs" data-lopt="showDrishti" data-kbd="D" aria-keyshortcuts="d" aria-pressed="true" title="Toggle Drishti aspect arcs (Key D)">Drishti</button>
+        <button type="button" class="ck-pill ck-pill-xs" data-lopt="showBindus" data-kbd="B" aria-keyshortcuts="b" aria-pressed="true" title="Toggle Bindu towers (Key B)">Bindus</button>
+        <button type="button" class="ck-pill ck-pill-xs" data-lopt="showTrails" data-kbd="T" aria-keyshortcuts="t" aria-pressed="true" title="Toggle planetary trails (Key T)">Trails</button>
+        <button type="button" class="ck-pill ck-pill-xs" data-lopt="alignLagnaEast" data-kbd="L" aria-keyshortcuts="l" aria-pressed="true" title="Toggle Lagna East / Aries Top (Key L)">Lagna East</button>
       </div>
     </div>
 
@@ -169,7 +172,7 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
           <h2 id="ckDrawerTitle" class="ck-drawer-title"></h2>
           <div id="ckDrawerSub" class="ck-drawer-sub"></div>
         </div>
-        <button type="button" id="ckDrawerClose" class="ck-pill ck-pill-accent">Back to 3D Stage</button>
+        <button type="button" id="ckDrawerClose" class="ck-pill ck-pill-accent" data-kbd="Esc" data-kbd-pos="bottom" aria-keyshortcuts="Escape">Back to 3D Stage</button>
       </div>
       <div id="ckDrawerBody" class="ck-drawer-body"></div>
     </section>
@@ -181,15 +184,15 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
       <!-- Row 2: Mechanical Bike-Odometer Chronometer (DD | MM | YYYY | ERA | BHUKTI) + Transport -->
       <div class="ck-transport-row">
         <div class="ck-tr-readout">
-          <span id="ckAge" class="ck-age" title="Hover and scroll to nudge age">36.6y</span>
+          <span id="ckAge" class="ck-age" data-kbd="← / →" title="Hover &amp; scroll to nudge age · Keys ← / → step ±1 month">36.6y</span>
           <div id="ckOdoHost" class="ck-odo-host"></div>
         </div>
 
         <div class="ck-tr-controls">
-          <button type="button" id="ckPlay" class="ck-pill ck-pill-accent" aria-pressed="false" title="Play / Pause Time Flow (Space)">▶ Play</button>
-          <button type="button" id="ckSpeedBtn" class="ck-pill ck-speed-pill" title="Click or scroll wheel to change playback speed">3 mo/s</button>
-          <button type="button" id="ckBirthJump" class="ck-pill ck-pill-xs">Birth</button>
-          <button type="button" id="ckTodayJump" class="ck-pill ck-pill-xs">Today</button>
+          <button type="button" id="ckPlay" class="ck-pill ck-pill-accent" data-kbd="Space" aria-keyshortcuts="Space" aria-pressed="false" title="Play / Pause Time Flow (Space)">▶ Play</button>
+          <button type="button" id="ckSpeedBtn" class="ck-pill ck-speed-pill" data-kbd="S" aria-keyshortcuts="s" title="Click, scroll, or press S to change playback speed">3 mo/s</button>
+          <button type="button" id="ckBirthJump" class="ck-pill ck-pill-xs" data-kbd="O" aria-keyshortcuts="o" title="Jump to Birth Origin (Key O)">Birth</button>
+          <button type="button" id="ckTodayJump" class="ck-pill ck-pill-xs" data-kbd="J" aria-keyshortcuts="j" title="Jump to Today (Key J)">Today</button>
         </div>
       </div>
     </footer>
@@ -345,9 +348,15 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     // Update 3D Orrery with consistent Dark/Light flag
     orrery.setState(astro, tracked, wheelOpts, dark);
 
-    // Top identity subtitle (Lagna, Rashi & Janma Nakshatra — profile name lives in the hover-scroll roller)
+    // Rich 2-line Top-Left Profile Identity: Name · DOB · Time · Place + Lagna · Rashi · Janma Nakshatra · UTC
     const moonN = natal.grahas[1];
-    $('#ckSub').textContent = `${natal.lagna.rashiName} Lagna · ${moonN.rashiName} Rashi · ${moonN.nakshatraName} P${moonN.pada}`;
+    const b = profile.birth;
+    const tzStr = `UTC${b.tz >= 0 ? '+' : ''}${b.tz}`;
+    const shortPlace = (b.placeName || '').split(',').slice(0, 2).join(',').trim();
+    const dobPretty = fromJulianDay(b.jd, b.tz).displayDate;
+    $('#ckBirthLine').textContent = `· ${b.name} · ${dobPretty} ${b.time} · ${shortPlace}`;
+    $('#ckSub').textContent = `${natal.lagna.rashiName} Lagna · ${moonN.rashiName} Rashi · ${moonN.nakshatraName} P${moonN.pada} · ${tzStr}`;
+    $('#ckIdBlock').title = `${b.name} — Born ${dobPretty} at ${b.time} (${tzStr}) in ${b.placeName}\n${natal.lagna.rashiName} Lagna · ${moonN.rashiName} Rashi · ${moonN.nakshatraName} Pada ${moonN.pada}\nTithi: ${natal.panchanga.paksha} ${natal.panchanga.tithiName} · ${natal.panchanga.vara} · Yoga: ${natal.panchanga.yoga}`;
 
     // Left HUD Card 1: Life-Force Gauges (using high-contrast theme-aligned palette!)
     $('#ckCompScore').textContent = `${lifeScores.composite}`;
@@ -397,12 +406,12 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
 
     // Right HUD Card 3: Crisp Single-Row Mini Kundali & Selected Graha Inspector
     $('#ckChartTabs').innerHTML = COMPACT_CHART_TABS.map(
-      (ct) => `<button type="button" class="ck-mini-tab ${chartMode === ct.id ? 'active' : ''}" data-ck-cm="${ct.id}">${ct.label}</button>`,
+      (ct) => `<button type="button" class="ck-mini-tab ${chartMode === ct.id ? 'active' : ''}" data-ck-cm="${ct.id}" data-kbd="K" title="${ct.label} Chart · Press K to cycle">${ct.label}</button>`,
     ).join('');
     renderKundali($('#ckKundaliSvg'), natal, transit, chartMode, tracked, 360, 250);
 
     $('#ckGrahaPills').innerHTML = GRAHAS.map(
-      (g) => `<button type="button" class="ck-g-btn ${g.i === tracked ? 'active' : ''}" data-ck-graha="${g.i}" title="${g.sanskrit} (${g.english})">
+      (g) => `<button type="button" class="ck-g-btn ${g.i === tracked ? 'active' : ''}" data-ck-graha="${g.i}" title="${g.sanskrit} (${g.english}) · Keys [ / ] cycle Grahas">
         <span class="p-dot" style="background:${g.color}"></span>${g.code}
       </button>`,
     ).join('');
@@ -538,12 +547,28 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
   $('#ckBirthJump').addEventListener('click', () => actions.warpToAge(0));
   $('#ckTodayJump').addEventListener('click', () => actions.jumpToday(true));
 
+  const CAM_CYCLE = ['orrery', 'top', 'horizon'];
+  let camIdx = 0;
+
   return {
     el: wrap,
     update,
     setDrawer,
     getOpenDrawer: () => openDrawer,
     toggleZen() { $('#ckZenBtn').click(); },
+    cycleCamera() {
+      camIdx = (camIdx + 1) % CAM_CYCLE.length;
+      const cam = CAM_CYCLE[camIdx];
+      orrery.setPreset(cam);
+      wrap.querySelectorAll('[data-cam]').forEach((b) => b.classList.toggle('active', b.dataset.cam === cam));
+    },
+    focusTracked() { orrery.setPreset('focus'); },
+    resetCamera() {
+      camIdx = 0;
+      orrery.resetCamera();
+      wrap.querySelectorAll('[data-cam]').forEach((b) => b.classList.toggle('active', b.dataset.cam === 'orrery'));
+    },
+    zoomBy: (d) => orrery.zoomBy(d),
     resetTrails: () => orrery.resetTrails(),
     orrery,
   };

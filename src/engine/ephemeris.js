@@ -29,64 +29,6 @@ export const DEFAULT_SETTINGS = {
   weights: {artha: 1.0, dharma: 1.0, kama: 1.0, moksha: 1.0, vitality: 1.0},
 };
 
-export const PRESETS = [
-  {
-    id: 'jaipur-1990',
-    label: 'Aarav Sharma · Jaipur (1990)',
-    name: 'Aarav Sharma',
-    date: '1990-05-15',
-    time: '06:15',
-    placeName: 'Jaipur, Rajasthan',
-    lat: 26.9124,
-    lon: 75.7873,
-    tz: 5.5,
-  },
-  {
-    id: 'ananya-1993',
-    label: 'Ananya Iyer · Chennai (1993)',
-    name: 'Ananya Iyer',
-    date: '1993-09-24',
-    time: '14:40',
-    placeName: 'Chennai, Tamil Nadu',
-    lat: 13.0827,
-    lon: 80.2707,
-    tz: 5.5,
-  },
-  {
-    id: 'vivekananda-1863',
-    label: 'Swami Vivekananda · Kolkata (1863)',
-    name: 'Swami Vivekananda',
-    date: '1863-01-12',
-    time: '06:33',
-    placeName: 'Kolkata, West Bengal',
-    lat: 22.5726,
-    lon: 88.3639,
-    tz: 5.5,
-  },
-  {
-    id: 'ramanujan-1887',
-    label: 'Srinivasa Ramanujan · Erode (1887)',
-    name: 'Srinivasa Ramanujan',
-    date: '1887-12-22',
-    time: '18:00',
-    placeName: 'Erode, Tamil Nadu',
-    lat: 11.3410,
-    lon: 77.7172,
-    tz: 5.5,
-  },
-  {
-    id: 'sarabhai-1919',
-    label: 'Vikram Sarabhai · Ahmedabad (1919)',
-    name: 'Vikram Sarabhai',
-    date: '1919-08-12',
-    time: '05:32',
-    placeName: 'Ahmedabad, Gujarat',
-    lat: 23.0225,
-    lon: 72.5714,
-    tz: 5.5,
-  },
-];
-
 // 12 Sidereal Rashis (30° each)
 export const RASHIS = [
   {i: 0, code: 'ME', sanskrit: 'Mesha', english: 'Aries', element: 'Fire', modality: 'Movable', lord: 2, glyph: '♈'},

@@ -536,6 +536,122 @@ fn write_candidate(out: &mut [f64], base: usize, c: &Candidate, beta: &[f64; 8])
     out[base + 19] = c.age_gap;
 }
 
+#[derive(Clone)]
+struct WindowBucket {
+    peak: Candidate,
+    good_count: u32,
+    min_good_jd: f64,
+    max_good_jd: f64,
+    min_good_score: f64,
+    max_good_score: f64,
+    min_good_guna: f64,
+    max_good_guna: f64,
+    hour_hits: [u16; 12],
+    loc_ids: [i32; 3],
+    loc_scores: [f64; 3],
+    lagna_mask: u16,
+}
+
+impl WindowBucket {
+    fn new() -> Self {
+        Self {
+            peak: Candidate::empty(),
+            good_count: 0,
+            min_good_jd: f64::INFINITY,
+            max_good_jd: f64::NEG_INFINITY,
+            min_good_score: 100.0,
+            max_good_score: 0.0,
+            min_good_guna: 36.0,
+            max_good_guna: 0.0,
+            hour_hits: [0; 12],
+            loc_ids: [-1, -1, -1],
+            loc_scores: [-1.0, -1.0, -1.0],
+            lagna_mask: 0,
+        }
+    }
+
+    fn record(&mut self, cand: &Candidate) {
+        if cand.score > self.peak.score {
+            self.peak = *cand;
+        }
+        // Track top 3 distinct highest-scoring locations inside this temporal window
+        let lid = cand.loc_idx as i32;
+        let mut found = false;
+        for k in 0..3 {
+            if self.loc_ids[k] == lid {
+                if cand.score > self.loc_scores[k] {
+                    self.loc_scores[k] = cand.score;
+                }
+                found = true;
+                break;
+            }
+        }
+        if !found {
+            let mut min_k = 0usize;
+            for k in 1..3 {
+                if self.loc_scores[k] < self.loc_scores[min_k] {
+                    min_k = k;
+                }
+            }
+            if cand.score > self.loc_scores[min_k] {
+                self.loc_ids[min_k] = lid;
+                self.loc_scores[min_k] = cand.score;
+            }
+        }
+
+        // Accumulate high-affinity cohort band statistics (>= 78.0 or within 5 pts of window peak)
+        if cand.score >= 78.0 || (self.peak.score >= 60.0 && cand.score >= self.peak.score - 5.0) {
+            self.good_count += 1;
+            if cand.jd < self.min_good_jd {
+                self.min_good_jd = cand.jd;
+            }
+            if cand.jd > self.max_good_jd {
+                self.max_good_jd = cand.jd;
+            }
+            if cand.score < self.min_good_score {
+                self.min_good_score = cand.score;
+            }
+            if cand.score > self.max_good_score {
+                self.max_good_score = cand.score;
+            }
+            if cand.guna36 < self.min_good_guna {
+                self.min_good_guna = cand.guna36;
+            }
+            if cand.guna36 > self.max_good_guna {
+                self.max_good_guna = cand.guna36;
+            }
+            let h_bin = ((cand.local_hour / 2.0).floor() as usize) % 12;
+            self.hour_hits[h_bin] = self.hour_hits[h_bin].saturating_add(1);
+            self.lagna_mask |= 1u16 << (cand.lagna_rashi % 12);
+        }
+    }
+
+    fn best_time_band(&self) -> (f64, f64) {
+        let mut best_b = ((self.peak.local_hour / 2.0).floor() as usize) % 12;
+        let mut best_sum = 0u32;
+        for b in 0..12 {
+            let s = (self.hour_hits[b] as u32) + (self.hour_hits[(b + 1) % 12] as u32);
+            if s > best_sum {
+                best_sum = s;
+                best_b = b;
+            }
+        }
+        let h0 = (best_b * 2) as f64;
+        let h1 = (((best_b + 2) % 12) * 2) as f64;
+        (h0, if h1 == 0.0 { 24.0 } else { h1 })
+    }
+
+    fn sorted_top_locs(&self) -> [i32; 3] {
+        let mut pairs = [
+            (self.loc_ids[0], self.loc_scores[0]),
+            (self.loc_ids[1], self.loc_scores[1]),
+            (self.loc_ids[2], self.loc_scores[2]),
+        ];
+        pairs.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+        [pairs[0].0, pairs[1].0, pairs[2].0]
+    }
+}
+
 #[no_mangle]
 pub extern "C" fn alloc_f64(len: usize) -> *mut f64 {
     let mut v: Vec<f64> = vec![0.0; len];
@@ -566,7 +682,7 @@ pub extern "C" fn run_spouse_search(
 
     let cfg = unsafe { std::slice::from_raw_parts(cfg_ptr, 12) };
     let locs = unsafe { std::slice::from_raw_parts(locs_ptr, num_locs * 3) };
-    let out = unsafe { std::slice::from_raw_parts_mut(out_ptr, 1400) };
+    let out = unsafe { std::slice::from_raw_parts_mut(out_ptr, 1600) };
 
     let user_jd = cfg[0];
     let user_lat = cfg[1];
@@ -578,7 +694,12 @@ pub extern "C" fn run_spouse_search(
     let slots_per_day = (cfg[7].round() as usize).clamp(1, 24);
     let pref_gap_center = cfg[8];
     let gap_span = cfg[9].max(1.0);
-    let max_top = (cfg[10].round() as usize).clamp(1, 12);
+    let max_top = (cfg[10].round() as usize).clamp(1, 10);
+
+    let span_jd = (end_jd - start_jd).max(1.0);
+    // Cluster timeline into meaningful ~14-to-35 day astrological cohort windows
+    let num_buckets = ((span_jd / 22.0).ceil() as usize).clamp(10, 96);
+    let mut buckets: Vec<WindowBucket> = (0..num_buckets).map(|_| WindowBucket::new()).collect();
 
     // 1. Precompute User A's natal chart
     let user_sky = compute_sky(user_jd, ayan_offset);
@@ -611,7 +732,6 @@ pub extern "C" fn run_spouse_search(
     let est_total = (total_days * slots_per_day * num_locs).max(1);
     let scatter_stride = (est_total / 240).max(1);
     let avg_pool_stride = (est_total / 96).max(1);
-    let min_sep_days = ((end_jd - start_jd) / ((max_top as f64) * 1.9)).clamp(14.0, 120.0);
 
     // Streaming OLS accumulators
     let mut xtx = [[0.0f64; 8]; 8];
@@ -624,7 +744,6 @@ pub extern "C" fn run_spouse_search(
     let mut max_y = 0.0f64;
     let mut hist = [0u32; 20];
 
-    let mut top: Vec<Candidate> = Vec::with_capacity(max_top + 1);
     let mut avg_pool: Vec<Candidate> = Vec::with_capacity(110);
     let mut scatter_raw: Vec<(f64, [f64; 7], f64, f64)> = Vec::with_capacity(248);
 
@@ -820,73 +939,32 @@ pub extern "C" fn run_spouse_search(
                 let bin = ((score / 5.0).floor() as usize).min(19);
                 hist[bin] += 1;
 
+                // Record candidate inside its temporal cohort bucket
+                let b_idx = (((cand_jd - start_jd) / span_jd) * (num_buckets as f64)).floor() as usize;
+                let b_idx = b_idx.min(num_buckets - 1);
+                let cand = Candidate {
+                    jd: cand_jd,
+                    loc_idx: loc_i,
+                    local_hour,
+                    score,
+                    guna36,
+                    lagna_rashi: lagna_b,
+                    moon_rashi: m_rashi_b,
+                    moon_nak: m_nak_b,
+                    moon_pada: m_pada_b,
+                    nav_lagna: nav_lagna_b,
+                    kuja_code,
+                    feats,
+                    age_gap,
+                };
+                buckets[b_idx].record(&cand);
+
                 // Subsample scatter points & average-baseline pool
                 if count % scatter_stride == 0 && scatter_raw.len() < 240 {
                     scatter_raw.push((score, feats, guna36, age_gap));
                 }
                 if count % avg_pool_stride == 0 && avg_pool.len() < 100 {
-                    avg_pool.push(Candidate {
-                        jd: cand_jd,
-                        loc_idx: loc_i,
-                        local_hour,
-                        score,
-                        guna36,
-                        lagna_rashi: lagna_b,
-                        moon_rashi: m_rashi_b,
-                        moon_nak: m_nak_b,
-                        moon_pada: m_pada_b,
-                        nav_lagna: nav_lagna_b,
-                        kuja_code,
-                        feats,
-                        age_gap,
-                    });
-                }
-
-                // Maintain Top K Diverse Candidates (keep distinct date windows / regions!)
-                let worst_top = if top.len() < max_top {
-                    -1.0
-                } else {
-                    top[top.len() - 1].score
-                };
-                if score > worst_top {
-                    let cand = Candidate {
-                        jd: cand_jd,
-                        loc_idx: loc_i,
-                        local_hour,
-                        score,
-                        guna36,
-                        lagna_rashi: lagna_b,
-                        moon_rashi: m_rashi_b,
-                        moon_nak: m_nak_b,
-                        moon_pada: m_pada_b,
-                        nav_lagna: nav_lagna_b,
-                        kuja_code,
-                        feats,
-                        age_gap,
-                    };
-                    // Check if a very nearby date already exists in top; replace if strictly better!
-                    let mut replaced = false;
-                    let mut blocked_by_better_neighbor = false;
-                    for existing in &mut top {
-                        let close_date = (existing.jd - cand.jd).abs() < min_sep_days;
-                        let same_loc = existing.loc_idx == cand.loc_idx;
-                        if close_date && (same_loc || (existing.jd - cand.jd).abs() < (min_sep_days * 0.45)) {
-                            if cand.score > existing.score {
-                                *existing = cand;
-                                replaced = true;
-                            } else {
-                                blocked_by_better_neighbor = true;
-                            }
-                            break;
-                        }
-                    }
-                    if !replaced && !blocked_by_better_neighbor {
-                        top.push(cand);
-                    }
-                    top.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
-                    if top.len() > max_top {
-                        top.truncate(max_top);
-                    }
+                    avg_pool.push(cand);
                 }
 
                 count += 1;
@@ -943,9 +1021,25 @@ pub extern "C" fn run_spouse_search(
         std_beta[j] = beta[j + 1] * s;
     }
 
+    // Rank non-empty temporal cohort windows by peak harmony + cohort breadth
+    let mut valid_buckets: Vec<WindowBucket> = buckets
+        .into_iter()
+        .filter(|b| b.peak.score > 0.0)
+        .collect();
+    valid_buckets.sort_by(|a, b| {
+        b.peak
+            .score
+            .partial_cmp(&a.peak.score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| b.good_count.cmp(&a.good_count))
+    });
+    if valid_buckets.len() > max_top {
+        valid_buckets.truncate(max_top);
+    }
+
     let pred_avg_y = predict_y(&beta, &feat_mean);
-    let pred_best_y = if !top.is_empty() {
-        predict_y(&beta, &top[0].feats)
+    let pred_best_y = if !valid_buckets.is_empty() {
+        predict_y(&beta, &valid_buckets[0].peak.feats)
     } else {
         pred_avg_y
     };
@@ -977,11 +1071,11 @@ pub extern "C" fn run_spouse_search(
             avg_cand = *c;
         }
     }
-    if avg_cand.score < 0.0 && !top.is_empty() {
-        avg_cand = top[top.len() - 1];
+    if avg_cand.score < 0.0 && !valid_buckets.is_empty() {
+        avg_cand = valid_buckets[valid_buckets.len() - 1].peak;
     }
 
-    // Write structured output buffer
+    // Write structured output buffer (1600 f64s)
     out[0] = n_f;
     out[1] = mean_y;
     out[2] = std_y;
@@ -991,7 +1085,7 @@ pub extern "C" fn run_spouse_search(
     out[6] = rmse;
     out[7] = pred_best_y;
     out[8] = pred_avg_y;
-    out[9] = top.len() as f64;
+    out[9] = valid_buckets.len() as f64;
     out[10] = scatter_raw.len() as f64;
     out[11] = sum_guna / n_f;
     out[12] = p90;
@@ -1012,12 +1106,36 @@ pub extern "C" fn run_spouse_search(
 
     write_candidate(out, 84, &avg_cand, &beta);
 
-    for (i, c) in top.iter().enumerate() {
-        write_candidate(out, 104 + i * 20, c, &beta);
+    // Top 10 Cohort Windows (each 32 f64s starting at offset 104 -> ends at 424)
+    for (i, wb) in valid_buckets.iter().enumerate() {
+        let base = 104 + i * 32;
+        write_candidate(out, base, &wb.peak, &beta);
+        let (h0, h1) = wb.best_time_band();
+        let top_locs = wb.sorted_top_locs();
+        let min_jd = if wb.min_good_jd.is_finite() { wb.min_good_jd } else { (wb.peak.jd - 3.0).max(start_jd) };
+        let max_jd = if wb.max_good_jd.is_finite() { wb.max_good_jd } else { (wb.peak.jd + 3.0).min(end_jd) };
+        let lo_sc = if wb.min_good_score <= wb.peak.score { wb.min_good_score } else { (wb.peak.score - 4.0).max(min_y) };
+        let hi_sc = wb.peak.score.max(wb.max_good_score);
+        let lo_gu = if wb.min_good_guna <= wb.peak.guna36 { wb.min_good_guna } else { wb.peak.guna36 };
+        let hi_gu = wb.peak.guna36.max(wb.max_good_guna);
+
+        out[base + 20] = min_jd;
+        out[base + 21] = max_jd;
+        out[base + 22] = h0;
+        out[base + 23] = h1;
+        out[base + 24] = lo_sc;
+        out[base + 25] = hi_sc;
+        out[base + 26] = lo_gu;
+        out[base + 27] = hi_gu;
+        out[base + 28] = wb.good_count as f64;
+        out[base + 29] = top_locs[1] as f64;
+        out[base + 30] = top_locs[2] as f64;
+        out[base + 31] = wb.lagna_mask as f64;
     }
 
+    // 240 Scatter Points starting at offset 424 -> ends at 1384
     for (i, &(ay, ref f, g36, ag)) in scatter_raw.iter().enumerate() {
-        let base = 344 + i * 4;
+        let base = 424 + i * 4;
         out[base] = ay;
         out[base + 1] = predict_y(&beta, f);
         out[base + 2] = g36;

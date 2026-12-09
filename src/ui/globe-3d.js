@@ -45,30 +45,50 @@ function pointInRing(lon, lat, flat) {
   return inside;
 }
 
-export function createGlobe3D(container, {onToggleCountry, onToggleAdmin, onDropPin, onInspectCountry}) {
+export function createGlobe3D(
+  container,
+  {
+    mode = 'multi', // 'multi' (Hypothetical Lab) | 'single' (Birth Location Picker)
+    compact = false,
+    onToggleCountry,
+    onToggleAdmin,
+    onDropPin,
+    onInspectCountry,
+    onPickLocation,
+  },
+) {
+  const isSingle = mode === 'single';
   const wrap = document.createElement('div');
-  wrap.className = 'globe-stage';
+  wrap.className = `globe-stage ${compact ? 'globe-compact' : ''}`;
   wrap.innerHTML = `
-    <canvas class="globe-canvas" aria-label="Interactive 3D Earth Globe — drag to spin, click any country or beacon to select or deselect"></canvas>
+    <canvas class="globe-canvas" aria-label="${
+      isSingle
+        ? 'Interactive 3D Earth Globe — drag to spin, scroll to zoom in, click anywhere to set birth location'
+        : 'Interactive 3D Earth Globe — drag to spin, click any country or beacon to select or deselect'
+    }"></canvas>
     <div class="globe-tip" hidden role="tooltip"></div>
     <div class="globe-hud-top">
       <div class="globe-quick-views">
         ${CONTINENT_VIEWS.map((v) => `<button type="button" class="globe-chip" data-gview="${v.id}">${v.label}</button>`).join('')}
       </div>
       <div class="globe-tools">
-        <button type="button" class="globe-chip" data-gmode="pin" aria-pressed="false" title="Click anywhere on the globe to drop a custom coordinate pin">Pin Drop</button>
-        <button type="button" class="globe-chip" data-gzoom="0.38" aria-label="Zoom in">＋</button>
-        <button type="button" class="globe-chip" data-gzoom="-0.38" aria-label="Zoom out">－</button>
+        ${isSingle ? '' : `<button type="button" class="globe-chip" data-gmode="pin" aria-pressed="false" title="Click anywhere on the globe to drop a custom coordinate pin">Pin Drop</button>`}
+        <button type="button" class="globe-chip" data-gzoom="0.48" aria-label="Zoom in">＋</button>
+        <button type="button" class="globe-chip" data-gzoom="-0.48" aria-label="Zoom out">－</button>
         <button type="button" class="globe-chip" data-greset="1" title="Reset globe view">↺</button>
       </div>
     </div>
     <div class="globe-hud-foot">
-      <span class="globe-hint">Drag to spin 360° · Click any country or beacon to toggle · Scroll to zoom</span>
-      <span class="globe-legend">
-        <i style="background:#f97316"></i>Birthplace
-        <i style="background:#f59e0b"></i>Selected
-        <i style="background:#10b981"></i>Best Match
-      </span>
+      <span class="globe-hint">${
+        isSingle
+          ? 'Drag to spin · Scroll/＋ to zoom in · Click any spot or beacon to pin birthplace'
+          : 'Drag to spin 360° · Click any country or beacon to toggle · Scroll to zoom'
+      }</span>
+      <span class="globe-legend" id="globeFootBadge">${
+        isSingle
+          ? `<i style="background:#f97316"></i>Birth Pin`
+          : `<i style="background:#f97316"></i>Birthplace <i style="background:#f59e0b"></i>Selected <i style="background:#10b981"></i>Best Cohort`
+      }</span>
     </div>
   `;
   container.appendChild(wrap);
@@ -77,6 +97,7 @@ export function createGlobe3D(container, {onToggleCountry, onToggleAdmin, onDrop
   const ctx = canvas.getContext('2d');
   const tipEl = wrap.querySelector('.globe-tip');
   const pinBtn = wrap.querySelector('[data-gmode="pin"]');
+  const footBadge = wrap.querySelector('#globeFootBadge');
 
   let coastlines = null;
   let geoCore = null;
@@ -95,9 +116,9 @@ export function createGlobe3D(container, {onToggleCountry, onToggleAdmin, onDrop
   // External reactive state
   let state = {
     home: {name: 'Birthplace', lat: 20.59, lon: 78.96},
-    targets: [{kind: 'world', key: 'world', label: 'Entire World'}],
-    inspectCc: null,
-    results: null, // {best, topMatches}
+    targets: isSingle ? [] : [{kind: 'world', key: 'world', label: 'Entire World'}],
+    inspectCc: isSingle ? 'IN' : null,
+    results: null,
   };
 
   let hovered = null; // {kind: 'match'|'admin'|'country', ...}
@@ -278,9 +299,9 @@ export function createGlobe3D(container, {onToggleCountry, onToggleAdmin, onDrop
     if (hov.kind === 'match') {
       const m = hov.data;
       html = `
-        <div class="globe-tip-tag" style="color:${hov.isBest ? '#10b981' : '#38bdf8'}">${hov.isBest ? 'ABSOLUTE BEST MATCH' : `TOP MATCH #${hov.rank}`}</div>
-        <div class="globe-tip-title">${m.placeName}</div>
-        <div class="globe-tip-sub">Score <b>${m.score}</b> (ŷ ${m.predY}) · Guna <b>${m.guna36}/36</b> · ${m.displayDate} ${m.timeStr}</div>
+        <div class="globe-tip-tag" style="color:${hov.isBest ? '#10b981' : '#38bdf8'}">${hov.isBest ? 'STRONGEST COHORT WINDOW' : `TOP COHORT #${hov.rank}`}</div>
+        <div class="globe-tip-title">${m.regionSummary || m.placeName}</div>
+        <div class="globe-tip-sub">Score <b>${m.scoreRange || m.score}</b> · Guna <b>${m.gunaRange || m.guna36}/36</b> · ${m.dateWindow || m.displayDate} (${m.timeWindow || m.timeStr})</div>
       `;
     } else if (hov.kind === 'admin') {
       const a = hov.data;
@@ -288,7 +309,7 @@ export function createGlobe3D(container, {onToggleCountry, onToggleAdmin, onDrop
       html = `
         <div class="globe-tip-tag">${a.adminLabel.toUpperCase()} · ${a.countryName}</div>
         <div class="globe-tip-title">${a.name}</div>
-        <div class="globe-tip-sub">${on ? 'Selected — click beacon to deselect' : 'Click beacon to select'} · UTC${a.tz >= 0 ? '+' : ''}${a.tz}</div>
+        <div class="globe-tip-sub">${isSingle ? 'Click to set birth pin here' : on ? 'Selected — click beacon to deselect' : 'Click beacon to select'} · UTC${a.tz >= 0 ? '+' : ''}${a.tz}</div>
       `;
     } else if (hov.kind === 'pin') {
       const t = hov.data;
@@ -304,7 +325,7 @@ export function createGlobe3D(container, {onToggleCountry, onToggleAdmin, onDrop
       html = `
         <div class="globe-tip-tag">${hov.cc} · ${hov.meta?.continent || 'COUNTRY'}</div>
         <div class="globe-tip-title">${hov.name}</div>
-        <div class="globe-tip-sub">${adms > 0 ? `${adms} ${lbl}s · ` : ''}${pinMode ? 'Click to drop custom pin here' : on ? 'Selected — click to deselect' : 'Click to select'}</div>
+        <div class="globe-tip-sub">${adms > 0 ? `${adms} ${lbl}s · ` : ''}${isSingle ? `Click to place birth pin (${hov.lat.toFixed(1)}°, ${hov.lon.toFixed(1)}°)` : pinMode ? 'Click to drop custom pin here' : on ? 'Selected — click to deselect' : 'Click to select'}</div>
       `;
     }
     if (!html) {
@@ -741,7 +762,7 @@ export function createGlobe3D(container, {onToggleCountry, onToggleAdmin, onDrop
 
     const h = resolveHover(lx, ly, rect.width, rect.height);
     hovered = h;
-    canvas.style.cursor = pinMode
+    canvas.style.cursor = isSingle || pinMode
       ? 'crosshair'
       : h && h.kind !== 'ocean'
         ? 'pointer'
@@ -764,6 +785,30 @@ export function createGlobe3D(container, {onToggleCountry, onToggleAdmin, onDrop
     const rect = canvas.getBoundingClientRect();
     const lx = e.clientX - rect.left;
     const ly = e.clientY - rect.top;
+
+    if (isSingle) {
+      const hit = resolveHover(lx, ly, rect.width, rect.height);
+      if (hit && hit.kind === 'admin') {
+        const a = hit.data;
+        state.home = {name: `${a.name}, ${a.countryName}`, lat: a.lat, lon: a.lon};
+        state.inspectCc = a.cc;
+        targetLat = a.lat;
+        targetLon = a.lon;
+        if (targetZoom < 2.2) targetZoom = 2.4;
+        if (footBadge) footBadge.innerHTML = `<i style="background:#f97316"></i>${a.lat.toFixed(2)}°, ${a.lon.toFixed(2)}°`;
+        if (onPickLocation) onPickLocation({lat: a.lat, lon: a.lon, name: `${a.name}, ${a.countryName}`, tz: a.tz, cc: a.cc});
+        return;
+      }
+      const ll = screenToLatLon(lx, ly, rect.width, rect.height);
+      if (ll) {
+        const ccHit = hit?.kind === 'country' ? hit.cc : state.inspectCc;
+        state.home = {name: `${ll.lat.toFixed(2)}°, ${ll.lon.toFixed(2)}°`, lat: ll.lat, lon: ll.lon};
+        if (ccHit) state.inspectCc = ccHit;
+        if (footBadge) footBadge.innerHTML = `<i style="background:#f97316"></i>${ll.lat.toFixed(2)}°, ${ll.lon.toFixed(2)}°`;
+        if (onPickLocation) onPickLocation({lat: ll.lat, lon: ll.lon, cc: ccHit || ''});
+      }
+      return;
+    }
 
     if (pinMode) {
       const ll = screenToLatLon(lx, ly, rect.width, rect.height);
@@ -788,7 +833,7 @@ export function createGlobe3D(container, {onToggleCountry, onToggleAdmin, onDrop
     (e) => {
       e.preventDefault();
       lastInteractTs = performance.now();
-      targetZoom = clamp(targetZoom - e.deltaY * 0.0014, 0.92, 3.6);
+      targetZoom = clamp(targetZoom - e.deltaY * 0.0018, 0.92, isSingle ? 6.5 : 4.2);
     },
     {passive: false},
   );
@@ -802,23 +847,24 @@ export function createGlobe3D(container, {onToggleCountry, onToggleAdmin, onDrop
         targetLat = spec.lat;
         targetLon = spec.lon;
         targetZoom = spec.zoom;
+        if (isSingle && gv === 'IN') state.inspectCc = 'IN';
       }
       return;
     }
     const gz = e.target.closest('[data-gzoom]')?.dataset.gzoom;
     if (gz !== undefined) {
       lastInteractTs = performance.now();
-      targetZoom = clamp(targetZoom + Number(gz), 0.92, 3.6);
+      targetZoom = clamp(targetZoom + Number(gz), 0.92, isSingle ? 6.5 : 4.2);
       return;
     }
     if (e.target.closest('[data-greset]')) {
       lastInteractTs = performance.now();
       targetLat = state.home.lat || 20;
       targetLon = state.home.lon || 78;
-      targetZoom = 1.15;
+      targetZoom = isSingle ? 1.45 : 1.15;
       return;
     }
-    if (e.target.closest('[data-gmode="pin"]')) {
+    if (pinBtn && e.target.closest('[data-gmode="pin"]')) {
       pinMode = !pinMode;
       pinBtn.setAttribute('aria-pressed', String(pinMode));
       pinBtn.classList.toggle('active', pinMode);
@@ -831,12 +877,27 @@ export function createGlobe3D(container, {onToggleCountry, onToggleAdmin, onDrop
     setState(next) {
       state = {...state, ...next};
     },
+    setPin(lat, lon, z = null, cc = null) {
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+      lastInteractTs = performance.now();
+      state.home = {...state.home, lat, lon};
+      if (cc) state.inspectCc = cc;
+      targetLat = clamp(lat, -76, 76);
+      targetLon = lon;
+      if (z !== null) targetZoom = clamp(z, 1.0, isSingle ? 6.5 : 4.2);
+      if (isSingle && footBadge) {
+        footBadge.innerHTML = `<i style="background:#f97316"></i>${lat.toFixed(2)}°, ${lon.toFixed(2)}°`;
+      }
+    },
     flyTo(lat, lon, z = 2.0) {
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
       lastInteractTs = performance.now();
       targetLat = clamp(lat, -76, 76);
       targetLon = lon;
-      targetZoom = clamp(z, 0.95, 3.6);
+      targetZoom = clamp(z, 0.95, isSingle ? 6.5 : 4.2);
+    },
+    draw() {
+      drawFrame(performance.now());
     },
     destroy() {
       destroyed = true;

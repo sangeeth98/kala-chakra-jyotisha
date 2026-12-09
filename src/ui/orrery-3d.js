@@ -354,7 +354,7 @@ export function createOrrery3D(canvas, {onSelectGraha, onHoverInfo}) {
           ['Motion & Role', `${g.retro ? 'Vakri (Retrograde)' : 'Margi (Direct)'} · ${nG.functional.role}`],
           ['Drishti', `Aspects Houses ${g.aspectedHouses.join(', ')}`],
         ],
-        hint: 'Click sphere to lock & trace Drishti arcs',
+        hint: 'Click to lock · [F] Focus 3D · [D] Drishti · [ / ] Prev/Next Graha',
       };
     }
 
@@ -373,7 +373,7 @@ export function createOrrery3D(canvas, {onSelectGraha, onHoverInfo}) {
           ['Strength', `${g.shadbalaRupas} Rupas · ${g.dignity}${g.vargottama ? ' · Vargottama' : ''}`],
           ['Chart Role', `${g.functional.role}${g.functional.ownedHouses.length ? ` (Rules H${g.functional.ownedHouses.join(', H')})` : ''}`],
         ],
-        hint: 'Click to highlight this planet',
+        hint: 'Click to select · [N] Toggle Natal · [K] Cycle Kundali',
       };
     }
 
@@ -392,7 +392,7 @@ export function createOrrery3D(canvas, {onSelectGraha, onHoverInfo}) {
           ['Chart Ruler', `${ruler.sanskrit} (${ruler.english}) seated in H${ruler.house} ${ruler.rashiName}`],
           ['D-9 Lagna', `${RASHIS[lag.navamsha].sanskrit} (${RASHIS[lag.navamsha].english})`],
         ],
-        hint: 'Eastern zodiac degree rising at your exact birth time',
+        hint: 'Eastern rising horizon · [L] Toggle Lagna East / Aries Top',
       };
     }
 
@@ -415,6 +415,7 @@ export function createOrrery3D(canvas, {onSelectGraha, onHoverInfo}) {
           ['Bindus (SAV)', `${bindus}b — ${strength}`],
           ['Meaning', BHAVA_DOMAINS[hNum - 1].full],
         ],
+        hint: '[B] Toggle Bindu Towers · [V] Cycle 3D Camera',
       };
     }
 
@@ -439,6 +440,7 @@ export function createOrrery3D(canvas, {onSelectGraha, onHoverInfo}) {
           ['Star Ruler', `${lord.sanskrit} (${lord.english}) — governs Vimshottari seed`],
           ['Sidereal Arc', `${deg0.toFixed(1)}° – ${deg1.toFixed(1)}°`],
         ],
+        hint: '[T] Toggle Trails · [Space] Play / Pause sky motion',
       };
     }
 
@@ -459,7 +461,7 @@ export function createOrrery3D(canvas, {onSelectGraha, onHoverInfo}) {
           ['Janma Star', `${moonN.nakshatraName} · Pada ${moonN.pada} (${moonN.rashiName} Rashi)`],
           ['Tarabala', `${astro.tarabala.name} (${astro.tarabala.badge})`],
         ],
-        hint: 'Drag anywhere to orbit 360° · Double-click to reset view',
+        hint: 'Drag 360° · [V] Camera View · [R] Reset · [Space] Play',
       };
     }
 

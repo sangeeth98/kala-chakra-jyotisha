@@ -9,6 +9,7 @@ import {
   buildNatalProfile,
   clamp,
   DEFAULT_SETTINGS,
+  fromJulianDay,
   parseBirthToJD,
   SIDEREAL_YEAR,
   stateAtAge,
@@ -337,9 +338,12 @@ function bootApp() {
   function renderReaderChrome(appState) {
     readerProfileRoller.update(profiles, activeProfileId);
     const moonN = profile.natal.grahas[1];
+    const b = profile.birth;
+    const tzStr = `UTC${b.tz >= 0 ? '+' : ''}${b.tz}`;
+    const dobPretty = fromJulianDay(b.jd, b.tz).displayDate;
     $('#topProfileSub').innerHTML = `
-      <span>${profile.natal.lagna.rashiName} Lagna · ${moonN.rashiName} Rashi · ${moonN.nakshatraName} P${moonN.pada}</span>
-      <span>· ${profile.birth.placeName}</span>
+      <div><b>${b.name}</b> · ${dobPretty} ${b.time} · ${b.placeName}</div>
+      <div>${profile.natal.lagna.rashiName} Lagna · ${moonN.rashiName} Rashi · ${moonN.nakshatraName} P${moonN.pada} · ${tzStr}</div>
     `;
     const verdict = computeDailyVerdict(cachedTodayAstro);
     const dBtn = $('#btnDailyOpen');
@@ -760,29 +764,103 @@ function bootApp() {
     renderAll();
   });
 
+  const CHART_MODE_CYCLE = ['north', 'south', 'navamsha', 'dashamsha', 'transit'];
+  const VIEW_KEYS = {
+    '1': ['stage', 'observatory'],
+    '2': ['timeline', 'timeline'],
+    '3': ['calendar', 'calendar'],
+    '4': ['dashas', 'dashas'],
+    '5': ['spouse', 'spouse'],
+  };
+
   addEventListener('keydown', (e) => {
     if (!profile) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return; // Never override browser shortcuts!
     if (birthModal.dialog.open || helpModal.dialog.open || dailyModal.dialog.open) return;
-    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
-    if (e.key === 'Escape' && isCockpitActive() && cockpit.getOpenDrawer()) {
+    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName) || e.target.isContentEditable) return;
+
+    const k = e.key;
+    const kl = k.toLowerCase();
+
+    // 1–5: Views (0 / Escape closes drawer back to 3D Stage)
+    if (VIEW_KEYS[k]) {
+      const [ckName, tabName] = VIEW_KEYS[k];
+      if (isCockpitActive()) cockpit.setDrawer(ckName);
+      else {
+        activeTab = tabName;
+        persist();
+        renderAll();
+      }
+      e.preventDefault();
+      return;
+    }
+    if ((k === 'Escape' || k === '0') && isCockpitActive() && cockpit.getOpenDrawer()) {
       cockpit.setDrawer('stage');
       e.preventDefault();
-    } else if (e.key === '?' || (e.shiftKey && e.key === '/')) {
+      return;
+    }
+
+    // Help & Shortcuts Guide
+    if (k === '?' || (e.shiftKey && k === '/')) {
       helpModal.open();
       e.preventDefault();
-    } else if ((e.key === 'h' || e.key === 'H') && isCockpitActive()) {
-      cockpit.toggleZen();
-      e.preventDefault();
-    } else if (e.key === ' ') {
-      actions.togglePlay();
-      e.preventDefault();
-    } else if (e.key === 'ArrowLeft') {
-      actions.stepAge(-(e.shiftKey ? 1 : 1 / 12));
-      e.preventDefault();
-    } else if (e.key === 'ArrowRight') {
-      actions.stepAge(e.shiftKey ? 1 : 1 / 12);
-      e.preventDefault();
+      return;
     }
+
+    // Kundali Matrix Mode Cycle (K)
+    if (kl === 'k') {
+      const idx = CHART_MODE_CYCLE.indexOf(chartMode);
+      actions.setChartMode(CHART_MODE_CYCLE[(idx + 1) % CHART_MODE_CYCLE.length]);
+      e.preventDefault();
+      return;
+    }
+
+    // Graha Planet Navigation ([ / ] or G / Shift+G)
+    if (k === ']' || (kl === 'g' && !e.shiftKey)) {
+      actions.setTracked((tracked + 1) % 9);
+      e.preventDefault();
+      return;
+    }
+    if (k === '[' || (kl === 'g' && e.shiftKey)) {
+      actions.setTracked((tracked + 8) % 9);
+      e.preventDefault();
+      return;
+    }
+
+    // 3D Stage Camera & Layer Shortcuts
+    if (kl === 'v' && isCockpitActive()) { cockpit.cycleCamera(); e.preventDefault(); return; }
+    if (kl === 'f' && isCockpitActive()) { cockpit.focusTracked(); e.preventDefault(); return; }
+    if (kl === 'r' && isCockpitActive()) { cockpit.resetCamera(); e.preventDefault(); return; }
+    if ((k === '+' || k === '=') && isCockpitActive()) { cockpit.zoomBy(-110); e.preventDefault(); return; }
+    if ((k === '-' || k === '_') && isCockpitActive()) { cockpit.zoomBy(110); e.preventDefault(); return; }
+    if (kl === 'n') { actions.toggleWheelOpt('showNatal'); e.preventDefault(); return; }
+    if (kl === 'd') { actions.toggleWheelOpt('showDrishti'); e.preventDefault(); return; }
+    if (kl === 'b') { actions.toggleWheelOpt('showBindus'); e.preventDefault(); return; }
+    if (kl === 't') { actions.toggleWheelOpt('showTrails'); e.preventDefault(); return; }
+    if (kl === 'l') { actions.toggleWheelOpt('alignLagnaEast'); e.preventDefault(); return; }
+
+    // Chronometer & Time Flow
+    if (k === ' ') { actions.togglePlay(); e.preventDefault(); return; }
+    if (k === 'ArrowLeft') { actions.stepAge(-(e.shiftKey ? 1 : 1 / 12)); e.preventDefault(); return; }
+    if (k === 'ArrowRight') { actions.stepAge(e.shiftKey ? 1 : 1 / 12); e.preventDefault(); return; }
+    if (kl === 's') { actions.cyclePlaySpeed(1); e.preventDefault(); return; }
+    if (kl === 'o') { actions.warpToAge(0); e.preventDefault(); return; }
+    if (kl === 'j') { actions.jumpToday(true); e.preventDefault(); return; }
+
+    // Profiles & Workspace
+    if (kl === 'p') {
+      if (e.shiftKey && profiles.length > 1) {
+        const curIdx = profiles.findIndex((p) => p.id === activeProfileId);
+        actions.switchProfile(profiles[(curIdx + 1) % profiles.length].id);
+      } else {
+        actions.openBirthModal();
+      }
+      e.preventDefault();
+      return;
+    }
+    if (kl === 'y') { actions.openDailyModal(); e.preventDefault(); return; }
+    if (kl === 'h' && isCockpitActive()) { cockpit.toggleZen(); e.preventDefault(); return; }
+    if (kl === 'm') { actions.cycleTheme(); e.preventDefault(); return; }
   });
 
   renderAll();
