@@ -3,39 +3,53 @@
 // and lets them launch Gemini, ChatGPT, or Claude with full deterministic chart context.
 
 import {buildJyotishaAIPrompt, copyPromptText, launchExternalAI} from '../engine/ai-prompt.js';
-import {BHAVA_DOMAINS, NAKSHATRAS} from '../engine/ephemeris.js';
+import {
+  bhavaShort,
+  formatDisplayDate,
+  grahaName,
+  nakshatraName,
+  rashiName,
+  t,
+  tarabalaBadge,
+  tarabalaName,
+} from '../i18n/index.js';
 import {wireLightDismiss} from './birth-modal.js';
 
 export function computeDailyVerdict(astro) {
   const {tarabala, chandrashtama, lifeScores} = astro;
+  const tName = tarabalaName(tarabala.num);
+  const mahaNm = grahaName(astro.activeDasha.maha.lord);
+  const antarNm = grahaName(astro.activeDasha.antar.subLord);
+  const moonRashi = rashiName(astro.transit.grahas[1].rashi);
+
   if (chandrashtama) {
     return {
       tone: 'accent',
-      shortBadge: 'Chandrashtama',
-      headline: 'Chandrashtama Caution Day',
-      summary: `Transit Moon is in the 8th sign from your birth Moon (${astro.transit.grahas[1].rashiName}). Keep decisions deliberate, avoid unnecessary confrontations, and postpone major signings if possible.`,
+      shortBadge: t('daily.verdict.chandrashtamaShort'),
+      headline: t('daily.verdict.chandrashtama'),
+      summary: `Transit Moon is in the 8th sign from your birth Moon (${moonRashi}). Keep decisions deliberate, avoid unnecessary confrontations, and postpone major signings if possible.`,
     };
   }
   if (tarabala.quality === 'good') {
     return {
       tone: 'good',
-      shortBadge: `${tarabala.name} · Good Day`,
-      headline: `Favorable Day (${tarabala.name} Star)`,
-      summary: `${tarabala.desc} Composite flow stands at ${lifeScores.composite}/100 under ${astro.activeDasha.maha.name}–${astro.activeDasha.antar.subName} Dasha.`,
+      shortBadge: `${tName} · ${t('daily.verdict.good')}`,
+      headline: `${t('daily.verdict.prime')} (${tName})`,
+      summary: `${tarabala.desc} ${t('daily.lifeScore')}: ${lifeScores.composite}/100 · ${mahaNm}–${antarNm} ${t('term.dasha')}.`,
     };
   }
   if (tarabala.quality === 'caution') {
     return {
       tone: 'gold',
-      shortBadge: `${tarabala.name} · Caution`,
-      headline: `Pace Yourself (${tarabala.name} Star)`,
-      summary: `${tarabala.desc} Favor review, maintenance, and steady execution rather than rushed commitments.`,
+      shortBadge: `${tName} · ${tarabalaBadge(tarabala.num)}`,
+      headline: `${t('daily.verdict.caution')} (${tName})`,
+      summary: `${tarabala.desc}`,
     };
   }
   return {
     tone: 'blue',
-    shortBadge: `${tarabala.name} · Mixed`,
-    headline: `Reflective Day (${tarabala.name} Star)`,
+    shortBadge: `${tName} · ${tarabalaBadge(tarabala.num)}`,
+    headline: `${t('daily.verdict.steady')} (${tName})`,
     summary: `${tarabala.desc}`,
   };
 }
@@ -74,22 +88,30 @@ export function createDailyModal({onDismissForToday, onEditBirth}) {
       mode: focusEvent ? 'event' : 'daily',
     });
 
-    $('#dmTitle').textContent = focusEvent ? `AI Deep Dive · ${focusEvent.title}` : `Today for ${profile.birth.name}`;
-    $('#dmSub').textContent = `${cal.displayDate} · ${natal.lagna.rashiName} Lagna · ${natal.grahas[1].rashiName} Rashi · ${natal.grahas[1].nakshatraName} P${natal.grahas[1].pada}`;
+    const tName = tarabalaName(tarabala.num);
+    const tBadge = tarabalaBadge(tarabala.num);
+    const mahaNm = grahaName(activeDasha.maha.lord);
+    const antarNm = grahaName(activeDasha.antar.subLord);
+    const pratyNm = grahaName(activeDasha.pratyantarLord);
+    const datePretty = formatDisplayDate(cal.year, cal.month, cal.day);
+
+    $('#dmClose').textContent = t('btn.close');
+    $('#dmTitle').textContent = focusEvent ? `AI · ${focusEvent.title}` : `${t('daily.title')} · ${profile.birth.name}`;
+    $('#dmSub').textContent = `${datePretty} · ${rashiName(natal.lagna.rashi)} ${t('term.lagna')} · ${rashiName(natal.grahas[1].rashi)} ${t('term.rashi')} · ${nakshatraName(natal.grahas[1].nakshatra)} ${t('term.pada')} ${natal.grahas[1].pada}`;
 
     const tips = [];
     if (chandrashtama) {
       tips.push('Moon crosses your 8th lunar sign today: avoid high-stakes arguments, impulsive purchases, or hurried contract signings.');
     } else if (tarabala.quality === 'good') {
-      tips.push(`${tarabala.name} (${tarabala.badge}) supports forward motion in ${BHAVA_DOMAINS[guruT.house - 1].short.toLowerCase()} and active goals.`);
+      tips.push(`${tName} (${tBadge}) supports forward motion in ${bhavaShort(guruT.house)} and active goals.`);
     } else {
-      tips.push(`${tarabala.name} favors double-checking work, completing pending tasks, and keeping your schedule uncrowded.`);
+      tips.push(`${tName} favors double-checking work, completing pending tasks, and keeping your schedule uncrowded.`);
     }
-    tips.push(`Active ${activeDasha.maha.name}–${activeDasha.antar.subName} chapter puts focus on House ${natal.grahas[activeDasha.antar.subLord].house} (${BHAVA_DOMAINS[natal.grahas[activeDasha.antar.subLord].house - 1].short}).`);
+    tips.push(`${t('daily.activeDasha')}: ${mahaNm}–${antarNm} → H${natal.grahas[activeDasha.antar.subLord].house} (${bhavaShort(natal.grahas[activeDasha.antar.subLord].house)}).`);
     if (lifeScores.sadeSati) {
-      tips.push(`Shani Sade Sati (${lifeScores.sadePhase}) is active: prioritize patience, sleep, and long-term structure.`);
+      tips.push(`${t('term.sadeSati')} (${lifeScores.sadePhase}): prioritize patience, sleep, and long-term structure.`);
     } else {
-      tips.push(`Shani Sade Sati is clear; Guru transits your House ${guruT.house} (${guruT.rashiName}, ${natal.bindusByRashi[guruT.rashi]} Bindus).`);
+      tips.push(`${t('term.sadeSatiClear')} · ${grahaName(4)} H${guruT.house} (${rashiName(guruT.rashi)}, ${natal.bindusByRashi[guruT.rashi]} ${t('term.bindus')}).`);
     }
 
     $('#dmBody').innerHTML = `
@@ -113,50 +135,50 @@ export function createDailyModal({onDismissForToday, onEditBirth}) {
 
         <div class="grid-metrics">
           <div class="metric-tile">
-            <div class="metric-k">TARABALA (9-STAR)</div>
-            <div class="metric-v">${tarabala.name}</div>
-            <div class="metric-s">${tarabala.badge}</div>
+            <div class="metric-k">${t('term.tarabala').toUpperCase()}</div>
+            <div class="metric-v">${tName}</div>
+            <div class="metric-s">${tBadge}</div>
           </div>
           <div class="metric-tile">
-            <div class="metric-k">CHANDRASHTAMA</div>
-            <div class="metric-v" style="color:${chandrashtama ? 'var(--accent)' : 'var(--good)'}">${chandrashtama ? 'Active (8th)' : 'Clear'}</div>
-            <div class="metric-s">Moon in ${moonT.rashiName} · ${NAKSHATRAS[moonT.nakshatra].name}</div>
+            <div class="metric-k">${t('term.chandrashtama').toUpperCase()}</div>
+            <div class="metric-v" style="color:${chandrashtama ? 'var(--accent)' : 'var(--good)'}">${chandrashtama ? t('term.chandrashtama') : t('daily.verdict.good')}</div>
+            <div class="metric-s">${grahaName(1)}: ${rashiName(moonT.rashi)} · ${nakshatraName(moonT.nakshatra)}</div>
           </div>
           <div class="metric-tile">
-            <div class="metric-k">ACTIVE DASHA</div>
-            <div class="metric-v">${activeDasha.maha.name}–${activeDasha.antar.subName}</div>
-            <div class="metric-s">Pratyantar: ${activeDasha.pratyantarName}</div>
+            <div class="metric-k">${t('daily.activeDasha').toUpperCase()}</div>
+            <div class="metric-v">${mahaNm}–${antarNm}</div>
+            <div class="metric-s">${t('term.pratyantardasha')}: ${pratyNm}</div>
           </div>
           <div class="metric-tile">
-            <div class="metric-k">SADE SATI &amp; FLOW</div>
+            <div class="metric-k">${t('daily.lifeScore').toUpperCase()}</div>
             <div class="metric-v">${lifeScores.composite}/100</div>
-            <div class="metric-s">${lifeScores.sadeSati ? `Sade Sati: ${lifeScores.sadePhase}` : `Clear · Shani H${shaniT.house}`}</div>
+            <div class="metric-s">${lifeScores.sadeSati ? `${t('term.sadeSati')}: ${lifeScores.sadePhase}` : `${t('term.sadeSatiClear')} · ${grahaName(6)} H${shaniT.house}`}</div>
           </div>
         </div>
 
         <div>
-          <div class="card-title" style="margin-bottom:6px">Today’s Practical Notes</div>
+          <div class="card-title" style="margin-bottom:6px">${t('daily.title')}</div>
           <ul class="proof-list" style="margin:0">
-            ${tips.map((t) => `<li>${t}</li>`).join('')}
+            ${tips.map((tip) => `<li>${tip}</li>`).join('')}
           </ul>
         </div>
 
         <div class="ai-handoff-box">
           <div class="row" style="justify-content:space-between;gap:8px;margin-bottom:8px">
             <div>
-              <div class="card-title">Ask AI for Further Analysis</div>
-              <div class="card-subtitle">Opens your chosen AI with your natal placements, live transits, Dasha, and today’s Panchanga already prepared.</div>
+              <div class="card-title">${t('daily.askAiTitle')}</div>
+              <div class="card-subtitle">${t('daily.askAiSub')}</div>
             </div>
           </div>
           <div class="row" style="gap:8px">
-            <button type="button" class="btn btn-primary" data-ai-go="gemini">Open in Gemini</button>
-            <button type="button" class="btn" data-ai-go="chatgpt">Open in ChatGPT</button>
-            <button type="button" class="btn" data-ai-go="claude">Open in Claude</button>
-            <button type="button" class="btn btn-subtle" id="dmCopyPrompt">Copy Context</button>
+            <button type="button" class="btn btn-primary" data-ai-go="gemini">Gemini</button>
+            <button type="button" class="btn" data-ai-go="chatgpt">ChatGPT</button>
+            <button type="button" class="btn" data-ai-go="claude">Claude</button>
+            <button type="button" class="btn btn-subtle" id="dmCopyPrompt">${t('daily.copyPrompt')}</button>
           </div>
           <div id="dmAiStatus" class="card-subtitle" style="margin-top:8px;min-block-size:18px" aria-live="polite"></div>
           <details class="astro-details" style="margin-top:8px">
-            <summary>Preview chart context sent to AI</summary>
+            <summary>${t('daily.copyPrompt')}</summary>
             <pre class="ai-prompt-pre">${currentPrompt.replace(/</g, '&lt;')}</pre>
           </details>
         </div>
@@ -166,7 +188,7 @@ export function createDailyModal({onDismissForToday, onEditBirth}) {
             <input id="dmMuteToday" type="checkbox" checked/>
             <span>Don’t auto-show again today</span>
           </label>
-          <button type="button" id="dmContinue" class="btn btn-primary">Explore Observatory</button>
+          <button type="button" id="dmContinue" class="btn btn-primary">${t('btn.close')}</button>
         </div>
       </div>
     `;

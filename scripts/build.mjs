@@ -104,6 +104,24 @@ if (fs.existsSync(wasmSrc)) {
   fs.copyFileSync(wasmSrc, path.join(assetsDir, 'synastry_search.wasm'));
 }
 
+// Validate & emit minified lazy-loaded multi-lingual packs into dist/assets/locales/
+const localesSrcDir = path.join(rootDir, 'src/i18n/locales');
+const localesOutDir = path.join(assetsDir, 'locales');
+if (fs.existsSync(localesSrcDir)) {
+  fs.mkdirSync(localesOutDir, {recursive: true});
+  let totalLocaleBytes = 0;
+  let localeCount = 0;
+  for (const file of fs.readdirSync(localesSrcDir)) {
+    if (!file.endsWith('.json')) continue;
+    const parsed = JSON.parse(fs.readFileSync(path.join(localesSrcDir, file), 'utf8'));
+    const minified = JSON.stringify(parsed);
+    fs.writeFileSync(path.join(localesOutDir, file), minified);
+    totalLocaleBytes += Buffer.byteLength(minified, 'utf8');
+    localeCount += 1;
+  }
+  console.log(`Built ${localeCount} lazy locale packs (${(totalLocaleBytes / 1024).toFixed(1)} KB total across all scripts)`);
+}
+
 // Compile open-source Natural Earth coastlines + global countries/states/prefectures/districts atlas
 buildGeoAtlas(rootDir, assetsDir);
 

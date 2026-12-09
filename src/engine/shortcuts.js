@@ -53,6 +53,7 @@ export const SHORTCUT_GROUPS = [
       {keys: ['Y'], label: 'Open Today’s Pulse & Ask AI'},
       {keys: ['H'], label: 'Toggle Zen mode (hide/show HUD wings)'},
       {keys: ['M'], label: 'Cycle Theme (Auto / Dark / Light)'},
+      {keys: ['W'], label: 'Open Language Switcher (18 languages)'},
       {keys: ['?'], label: 'Open Field Guide, Glossary & Shortcuts'},
     ],
   },

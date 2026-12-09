@@ -2,7 +2,22 @@
 // Clean reworked Kala-Chakra Celestial Wheel + Interactive Kundali (North/South/D-9/D-10/Gochara) +
 // Panchanga, Classical Yogas, Sarvashtakavarga Strength & Responsive 9-Navagraha Table.
 
-import {BHAVA_DOMAINS, GRAHAS, RASHIS} from '../engine/ephemeris.js';
+import {GRAHAS} from '../engine/ephemeris.js';
+import {
+  bhavaShort,
+  dignityName,
+  formatDisplayDate,
+  grahaAlt,
+  grahaName,
+  nakshatraName,
+  pakshaName,
+  rashiName,
+  t,
+  tarabalaBadge,
+  tarabalaName,
+  tithiName,
+  varaName,
+} from '../i18n/index.js';
 import {CHART_TABS, renderKundali} from './kundali.js';
 import {renderKalaChakraWheel} from './wheel.js';
 
@@ -11,6 +26,7 @@ export function renderObservatoryView(container, appState, actions) {
   const {natal, transit, tarabala, chandrashtama} = astro;
   const tG = transit.grahas[tracked];
   const nG = natal.grahas[tracked];
+  const datePretty = formatDisplayDate(astro.cal.year, astro.cal.month, astro.cal.day);
 
   container.innerHTML = `
     <div class="stack">
@@ -19,15 +35,15 @@ export function renderObservatoryView(container, appState, actions) {
         <section class="card" aria-label="Kala-Chakra Celestial Wheel">
           <div class="card-head">
             <div>
-              <h2 class="card-title">Kala-Chakra Sky Wheel</h2>
-              <div class="card-subtitle">Outer orbs: Gochara (${astro.cal.displayDate}) · Inner rings: Natal</div>
+              <h2 class="card-title">${t('app.title')}</h2>
+              <div class="card-subtitle">${t('term.transit')} (${datePretty}) · ${t('term.natal')}</div>
             </div>
             <div class="row" style="gap:4px">
-              <button type="button" class="btn btn-sm" data-wopt="showNatal" aria-pressed="${wheelOpts.showNatal}">Natal</button>
-              <button type="button" class="btn btn-sm" data-wopt="showTransit" aria-pressed="${wheelOpts.showTransit}">Transit</button>
-              <button type="button" class="btn btn-sm" data-wopt="showDrishti" aria-pressed="${wheelOpts.showDrishti}">Drishti</button>
-              <button type="button" class="btn btn-sm" data-wopt="showBindus" aria-pressed="${wheelOpts.showBindus}">Bindus</button>
-              <button type="button" class="btn btn-sm" data-wopt="alignLagnaEast" aria-pressed="${wheelOpts.alignLagnaEast}" title="Toggle Ascendant East vs Aries Top">${wheelOpts.alignLagnaEast ? 'Lagna East' : 'Aries Top'}</button>
+              <button type="button" class="btn btn-sm" data-wopt="showNatal" aria-pressed="${wheelOpts.showNatal}">${t('term.natal')}</button>
+              <button type="button" class="btn btn-sm" data-wopt="showTransit" aria-pressed="${wheelOpts.showTransit}">${t('term.transit')}</button>
+              <button type="button" class="btn btn-sm" data-wopt="showDrishti" aria-pressed="${wheelOpts.showDrishti}">${t('term.drishti')}</button>
+              <button type="button" class="btn btn-sm" data-wopt="showBindus" aria-pressed="${wheelOpts.showBindus}">${t('term.bindus')}</button>
+              <button type="button" class="btn btn-sm" data-wopt="alignLagnaEast" aria-pressed="${wheelOpts.alignLagnaEast}">${t('term.lagnaEast')}</button>
             </div>
           </div>
 
@@ -41,7 +57,7 @@ export function renderObservatoryView(container, appState, actions) {
               (g) => `
               <button type="button" class="btn btn-sm ${g.i === tracked ? 'active' : ''}" data-pick-graha="${g.i}">
                 <span class="p-dot" style="background:${g.color}"></span>
-                <span>${g.glyph} ${g.sanskrit}</span>
+                <span>${g.glyph} ${grahaName(g.i)}</span>
               </button>`,
             ).join('')}
           </div>
@@ -52,23 +68,23 @@ export function renderObservatoryView(container, appState, actions) {
               <div class="row" style="gap:8px">
                 <span style="display:inline-flex;width:28px;height:28px;border-radius:50%;background:${tG.color};color:#fff;align-items:center;justify-content:center;font-size:15px;font-weight:800">${tG.glyph}</span>
                 <div>
-                  <div style="font-size:14px;font-weight:800">${tG.sanskrit} (${tG.english}) · <span style="color:var(--accent)">${tG.rashiName} ${tG.degFormatted}</span></div>
-                  <div style="font-size:12px;color:var(--ink-mute)">${nG.functional.role}${nG.functional.ownedHouses.length ? ` · Rules H${nG.functional.ownedHouses.join(' & H')}` : ''}</div>
+                  <div style="font-size:14px;font-weight:800">${grahaName(tG.i)} (${grahaAlt(tG.i)}) · <span style="color:var(--accent)">${rashiName(tG.rashi)} ${tG.degFormatted}</span></div>
+                  <div style="font-size:12px;color:var(--ink-mute)">${nG.functional.role}${nG.functional.ownedHouses.length ? ` · H${nG.functional.ownedHouses.join(' & H')}` : ''}</div>
                 </div>
               </div>
               <div class="row" style="gap:5px">
-                <span class="badge ${tG.retro ? 'badge-accent' : 'badge-good'}">${tG.retro ? 'Vakri (Retrograde)' : 'Margi (Direct)'}</span>
+                <span class="badge ${tG.retro ? 'badge-accent' : 'badge-good'}">${tG.retro ? t('term.retrograde') : t('term.direct')}</span>
                 ${nG.vargottama ? '<span class="badge badge-gold">Vargottama ★</span>' : ''}
-                <span class="badge badge-mute">${nG.shadbalaRupas} Rupas</span>
+                <span class="badge badge-mute">${nG.shadbalaRupas}R</span>
               </div>
             </div>
             <div class="grid-metrics" style="font-size:12px;margin-top:8px">
-              <div><span style="color:var(--ink-mute);font-size:10.5px;font-weight:700">NATAL SEAT (D-1)</span><br><b>${nG.rashiName} ${nG.degFormatted} (H${nG.house})</b></div>
-              <div><span style="color:var(--ink-mute);font-size:10.5px;font-weight:700">TRANSIT HOUSE NOW</span><br><b>H${tG.house} · ${BHAVA_DOMAINS[tG.house - 1].short}</b></div>
-              <div><span style="color:var(--ink-mute);font-size:10.5px;font-weight:700">NAKSHATRA &amp; DIGNITY</span><br><b>${nG.nakshatraName} P${nG.pada} · ${nG.dignity.split(' ')[0]}</b></div>
-              <div><span style="color:var(--ink-mute);font-size:10.5px;font-weight:700">DRISHTI (ASPECTS)</span><br><b>Houses ${tG.aspectedHouses.join(', ')}</b></div>
+              <div><span style="color:var(--ink-mute);font-size:10.5px;font-weight:700">${t('term.natal').toUpperCase()} (D-1)</span><br><b>${rashiName(nG.rashi)} ${nG.degFormatted} (H${nG.house})</b></div>
+              <div><span style="color:var(--ink-mute);font-size:10.5px;font-weight:700">${t('term.transit').toUpperCase()}</span><br><b>H${tG.house} · ${bhavaShort(tG.house)}</b></div>
+              <div><span style="color:var(--ink-mute);font-size:10.5px;font-weight:700">${t('term.nakshatra').toUpperCase()}</span><br><b>${nakshatraName(nG.nakshatra)} P${nG.pada} · ${dignityName(nG.dignity)}</b></div>
+              <div><span style="color:var(--ink-mute);font-size:10.5px;font-weight:700">${t('term.drishti').toUpperCase()}</span><br><b>H${tG.aspectedHouses.join(', H')}</b></div>
             </div>
-            <div style="margin-top:6px;font-size:12px;color:var(--ink-sec)"><b>Core Domain (Karaka):</b> ${tG.signification}</div>
+            <div style="margin-top:6px;font-size:12px;color:var(--ink-sec)"><b>Karaka:</b> ${tG.signification}</div>
           </div>
         </section>
 
@@ -76,10 +92,10 @@ export function renderObservatoryView(container, appState, actions) {
         <div class="stack">
           <section class="card" aria-label="Vedic Kundali Horoscope Chart">
             <div class="card-head">
-              <h2 class="card-title">Kundali Matrix</h2>
+              <h2 class="card-title">${t('hud.kundaliMatrix')}</h2>
               <div class="row" style="gap:4px">
                 ${CHART_TABS.map(
-                  (ct) => `<button type="button" class="btn btn-sm ${chartMode === ct.id ? 'active' : ''}" data-chart-mode="${ct.id}">${ct.label}</button>`,
+                  (ct) => `<button type="button" class="btn btn-sm ${chartMode === ct.id ? 'active' : ''}" data-chart-mode="${ct.id}">${ct.key ? t(ct.key) : ct.label}</button>`,
                 ).join('')}
               </div>
             </div>
@@ -90,46 +106,46 @@ export function renderObservatoryView(container, appState, actions) {
 
           <section class="card" aria-label="Janma Panchanga and Today Transit Check">
             <div class="card-head">
-              <h2 class="card-title">Janma Panchanga &amp; Selected Date Pulse</h2>
+              <h2 class="card-title">${t('term.panchanga')} &amp; ${t('obs.natalSummary')}</h2>
               <span class="badge ${chandrashtama ? 'badge-accent' : tarabala.quality === 'good' ? 'badge-good' : 'badge-gold'}">
-                ${chandrashtama ? '⚠ Chandrashtama Day' : `Tarabala: ${tarabala.name} (${tarabala.badge})`}
+                ${chandrashtama ? `⚠ ${t('term.chandrashtama')}` : `${t('term.tarabala')}: ${tarabalaName(tarabala.num)} (${tarabalaBadge(tarabala.num)})`}
               </span>
             </div>
             <div class="grid-metrics" style="font-size:12.5px">
               <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle)">
-                <div style="font-size:10px;font-weight:700;color:var(--ink-mute)">UDAYA LAGNA</div>
-                <b>${RASHIS[natal.lagna.rashi].sanskrit} ${natal.lagna.degFormatted}</b>
-                <div style="font-size:11px;color:var(--ink-mute)">${RASHIS[natal.lagna.rashi].english} Rising</div>
+                <div style="font-size:10px;font-weight:700;color:var(--ink-mute)">${t('term.lagna').toUpperCase()}</div>
+                <b>${rashiName(natal.lagna.rashi)} ${natal.lagna.degFormatted}</b>
+                <div style="font-size:11px;color:var(--ink-mute)">D-9: ${rashiName(natal.lagna.navamsha)}</div>
               </div>
               <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle)">
-                <div style="font-size:10px;font-weight:700;color:var(--ink-mute)">JANMA RASHI (MOON)</div>
-                <b>${natal.grahas[1].rashiName} ${natal.grahas[1].degFormatted}</b>
-                <div style="font-size:11px;color:var(--ink-mute)">${RASHIS[natal.grahas[1].rashi].english} Moon Sign</div>
+                <div style="font-size:10px;font-weight:700;color:var(--ink-mute)">${t('term.rashi').toUpperCase()} (${grahaName(1)})</div>
+                <b>${rashiName(natal.grahas[1].rashi)} ${natal.grahas[1].degFormatted}</b>
+                <div style="font-size:11px;color:var(--ink-mute)">H${natal.grahas[1].house} · ${bhavaShort(natal.grahas[1].house)}</div>
               </div>
               <div style="padding:8px 10px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent)">
-                <div style="font-size:10px;font-weight:800;color:var(--accent)">JANMA NAKSHATRA (BIRTH STAR)</div>
-                <b>${natal.grahas[1].nakshatraName} · Pada ${natal.grahas[1].pada}</b>
-                <div style="font-size:11px;color:var(--ink-sec)">Star Lord: ${GRAHAS[natal.grahas[1].nakshatraLord].sanskrit} (${GRAHAS[natal.grahas[1].nakshatraLord].english})</div>
+                <div style="font-size:10px;font-weight:800;color:var(--accent)">${t('term.janmaNakshatra').toUpperCase()}</div>
+                <b>${nakshatraName(natal.grahas[1].nakshatra)} · ${t('term.pada')} ${natal.grahas[1].pada}</b>
+                <div style="font-size:11px;color:var(--ink-sec)">${t('term.dasha')}: ${grahaName(natal.grahas[1].nakshatraLord)}</div>
               </div>
               <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle)">
-                <div style="font-size:10px;font-weight:700;color:var(--ink-mute)">LIVE MOON STAR (GOCHARA)</div>
-                <b>${transit.grahas[1].nakshatraName} · Pada ${transit.grahas[1].pada}</b>
-                <div style="font-size:11px;color:var(--ink-mute)">${transit.grahas[1].rashiName} · ${tarabala.name} Star</div>
+                <div style="font-size:10px;font-weight:700;color:var(--ink-mute)">${t('term.transit').toUpperCase()} ${grahaName(1)}</div>
+                <b>${nakshatraName(transit.grahas[1].nakshatra)} · P${transit.grahas[1].pada}</b>
+                <div style="font-size:11px;color:var(--ink-mute)">${rashiName(transit.grahas[1].rashi)} · ${tarabalaName(tarabala.num)}</div>
               </div>
               <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle)">
-                <div style="font-size:10px;font-weight:700;color:var(--ink-mute)">BIRTH TITHI &amp; VARA</div>
-                <b>${natal.panchanga.paksha} ${natal.panchanga.tithiName}</b>
-                <div style="font-size:11px;color:var(--ink-mute)">${natal.panchanga.vara}</div>
+                <div style="font-size:10px;font-weight:700;color:var(--ink-mute)">${t('term.tithi').toUpperCase()} &amp; ${t('term.vara').toUpperCase()}</div>
+                <b>${pakshaName(natal.panchanga.paksha)} ${tithiName(natal.panchanga.tithiNum)}</b>
+                <div style="font-size:11px;color:var(--ink-mute)">${varaName(natal.panchanga.varaIdx)}</div>
               </div>
               <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle)">
-                <div style="font-size:10px;font-weight:700;color:var(--ink-mute)">AYANAMSHA &amp; YOGA</div>
+                <div style="font-size:10px;font-weight:700;color:var(--ink-mute)">${t('term.ayanamsha').toUpperCase()} &amp; ${t('term.yoga').toUpperCase()}</div>
                 <b>${natal.lagna.ayanamsha.toFixed(2)}° (${profile.settings.ayanamsha.toUpperCase()})</b>
-                <div style="font-size:11px;color:var(--ink-mute)">Yoga: ${natal.panchanga.yoga}</div>
+                <div style="font-size:11px;color:var(--ink-mute)">${t('term.yoga')}: ${natal.panchanga.yoga}</div>
               </div>
             </div>
 
             <div style="margin-top:12px">
-              <div style="font-size:11px;font-weight:700;color:var(--ink-mute);text-transform:uppercase;margin-bottom:6px">Classical Parashari Yogas in This Chart</div>
+              <div style="font-size:11px;font-weight:700;color:var(--ink-mute);text-transform:uppercase;margin-bottom:6px">${t('obs.yogas')}</div>
               <div class="stack" style="gap:8px">
                 ${natal.yogas
                   .map(
@@ -153,36 +169,36 @@ export function renderObservatoryView(container, appState, actions) {
       <section class="card" aria-label="Complete 9-Navagraha Planetary Placement Table">
         <div class="card-head">
           <div>
-            <h2 class="card-title">Complete Planetary Matrix · Natal Anchor vs. Live Gochara (${astro.cal.displayDate})</h2>
-            <div class="card-subtitle">Tap any row to inspect that planet’s Drishti rays and divisional dignity</div>
+            <h2 class="card-title">${t('obs.grahaTable')} (${datePretty})</h2>
+            <div class="card-subtitle">${t('drawer.observatory.sub')}</div>
           </div>
         </div>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Planetary Placements">
           <table class="data-table stackable">
             <thead>
               <tr>
-                <th>Graha</th>
-                <th>Functional Role</th>
-                <th>Natal D-1</th>
+                <th>${t('hud.selectedGraha')}</th>
+                <th>${t('hud.role')}</th>
+                <th>${t('term.natal')} D-1</th>
                 <th>D-9 / D-10</th>
-                <th>Live Transit (${astro.cal.displayDate})</th>
-                <th>Nakshatra</th>
-                <th>Shadbala &amp; Dignity</th>
+                <th>${t('term.transit')} (${datePretty})</th>
+                <th>${t('term.nakshatra')}</th>
+                <th>${t('term.shadbala')}</th>
               </tr>
             </thead>
             <tbody>
               ${natal.grahas
                 .map((n, i) => {
-                  const t = transit.grahas[i];
+                  const tr = transit.grahas[i];
                   return `
                 <tr class="${i === tracked ? 'selected' : ''}" data-pick-graha="${i}">
-                  <th><span class="p-dot" style="background:${n.color};margin-inline-end:6px"></span>${n.sanskrit} <span style="color:var(--ink-mute);font-weight:500">(${n.english})</span></th>
-                  <td data-label="Role"><span>${n.functional.role}${n.functional.ownedHouses.length ? ` <small style="color:var(--ink-mute)">(H${n.functional.ownedHouses.join(',')})</small>` : ''}</span></td>
-                  <td data-label="Natal D-1"><b>${n.rashiName} ${n.degFormatted}</b> · H${n.house}</td>
-                  <td data-label="D-9 / D-10">${n.navamshaName} / ${n.dashamshaName}${n.vargottama ? ' <span class="badge badge-gold">Varg.</span>' : ''}</td>
-                  <td data-label="Transit"><b>${t.rashiName} ${t.degFormatted}</b> · H${t.house} <span style="color:${t.retro ? 'var(--accent)' : 'var(--good)'};font-weight:700">${t.retro ? 'Vakri*' : 'Margi'}</span></td>
-                  <td data-label="Nakshatra">${n.nakshatraName} P${n.pada}</td>
-                  <td data-label="Strength"><b>${n.shadbalaRupas} Rupas</b> · ${n.dignity.split(' ')[0]}</td>
+                  <th><span class="p-dot" style="background:${n.color};margin-inline-end:6px"></span>${grahaName(i)} <span style="color:var(--ink-mute);font-weight:500">(${grahaAlt(i)})</span></th>
+                  <td data-label="${t('hud.role')}"><span>${n.functional.role}${n.functional.ownedHouses.length ? ` <small style="color:var(--ink-mute)">(H${n.functional.ownedHouses.join(',')})</small>` : ''}</span></td>
+                  <td data-label="${t('term.natal')}"><b>${rashiName(n.rashi)} ${n.degFormatted}</b> · H${n.house}</td>
+                  <td data-label="D-9 / D-10">${rashiName(n.navamsha)} / ${rashiName(n.dashamsha)}${n.vargottama ? ' <span class="badge badge-gold">Varg.</span>' : ''}</td>
+                  <td data-label="${t('term.transit')}"><b>${rashiName(tr.rashi)} ${tr.degFormatted}</b> · H${tr.house} <span style="color:${tr.retro ? 'var(--accent)' : 'var(--good)'};font-weight:700">${tr.retro ? `${t('term.retrograde')}*` : t('term.direct')}</span></td>
+                  <td data-label="${t('term.nakshatra')}">${nakshatraName(n.nakshatra)} P${n.pada}</td>
+                  <td data-label="${t('term.shadbala')}"><b>${n.shadbalaRupas}R</b> · ${dignityName(n.dignity)}</td>
                 </tr>`;
                 })
                 .join('')}

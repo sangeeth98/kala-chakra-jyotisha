@@ -4,9 +4,27 @@
 // glass drawers, and 1-click Today's Pulse + AI Deep Dive.
 
 import {BHAVA_DOMAINS, clamp, fromJulianDay, GRAHAS} from '../engine/ephemeris.js';
+import {
+  dignityName,
+  dimName,
+  formatDisplayDate,
+  getLang,
+  grahaAlt,
+  grahaName,
+  grahaShort,
+  nakshatraName,
+  pakshaName,
+  rashiName,
+  t,
+  tarabalaBadge,
+  tarabalaName,
+  tithiName,
+  varaName,
+} from '../i18n/index.js';
 import {createChronoOdometer} from './chrono-odometer.js';
 import {computeDailyVerdict} from './daily-modal.js';
 import {renderKundali} from './kundali.js';
+import {createLanguagePicker} from './lang-picker.js';
 import {createOrrery3D} from './orrery-3d.js';
 import {createProfileRoller} from './profile-roller.js';
 import {getDimPalette, isDarkTheme, themeLabel} from './theme.js';
@@ -18,20 +36,14 @@ import {renderSpouseView} from './view-spouse.js';
 import {renderTimelineView} from './view-timeline.js';
 
 const COMPACT_CHART_TABS = [
-  {id: 'north', label: 'D-1'},
-  {id: 'south', label: 'South'},
-  {id: 'navamsha', label: 'D-9'},
-  {id: 'dashamsha', label: 'D-10'},
-  {id: 'transit', label: 'Now'},
+  {id: 'north', key: 'chart.d1'},
+  {id: 'south', key: 'chart.south'},
+  {id: 'navamsha', key: 'chart.d9'},
+  {id: 'dashamsha', key: 'chart.d10'},
+  {id: 'transit', key: 'chart.now'},
 ];
 
-const DIM_DEFS = [
-  {key: 'artha', label: 'Artha · Career'},
-  {key: 'dharma', label: 'Dharma · Purpose'},
-  {key: 'kama', label: 'Kama · Love'},
-  {key: 'moksha', label: 'Moksha · Peace'},
-  {key: 'vitality', label: 'Vitality · Health'},
-];
+const DIM_KEYS = ['artha', 'dharma', 'kama', 'moksha', 'vitality'];
 
 const CAT_COLORS = {
   MAJOR: '#f59e0b',
@@ -82,6 +94,7 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
       </nav>
 
       <div class="ck-top-right">
+        <div id="ckLangHost"></div>
         <button type="button" id="ckThemeBtn" class="ck-pill" data-kbd="M" data-kbd-pos="bottom" aria-keyshortcuts="m" title="Switch Theme: Auto / Dark / Light (Key M)">Auto</button>
         <button type="button" id="ckZenBtn" class="ck-pill" data-kbd="H" data-kbd-pos="bottom" aria-keyshortcuts="h" aria-pressed="false" title="Hide side panels (Key H)">Zen</button>
         <button type="button" id="ckReaderBtn" class="ck-pill" title="Switch to scrollable page layout">Reader</button>
@@ -273,6 +286,61 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     onOpenManager: () => actions.openBirthModal(),
   });
 
+  const langPicker = createLanguagePicker($('#ckLangHost'), {
+    buttonClass: 'ck-pill',
+    showKbd: true,
+  });
+
+  function syncStaticChromeLabels() {
+    langPicker.update();
+    wrap.querySelector('.ck-title').textContent = t('app.title');
+    const navMap = {
+      stage: 'nav.stage',
+      timeline: 'nav.timeline',
+      calendar: 'nav.calendar',
+      dashas: 'nav.dashas',
+      spouse: 'nav.partner',
+    };
+    wrap.querySelectorAll('.ck-tab').forEach((tab) => {
+      const sp = tab.querySelector('span');
+      const k = navMap[tab.dataset.ckDrawer];
+      if (sp && k) sp.textContent = t(k);
+    });
+    $('#ckReaderBtn').textContent = t('btn.reader');
+    $('#ckHelpBtn').textContent = t('btn.guide');
+    $('#ckDrawerClose').textContent = t('btn.backToStage');
+    const leftTitles = wrap.querySelectorAll('#ckWingLeft .ck-hud-title');
+    if (leftTitles[0]) leftTitles[0].textContent = t('hud.lifeForce').toUpperCase();
+    if (leftTitles[1]) leftTitles[1].textContent = t('hud.activeChapter').toUpperCase();
+    const rightTitles = wrap.querySelectorAll('#ckWingRight .ck-hud-title');
+    if (rightTitles[0]) rightTitles[0].textContent = t('hud.kundaliMatrix').toUpperCase();
+    if (rightTitles[1]) rightTitles[1].textContent = t('hud.selectedGraha').toUpperCase();
+    $('#ckPrevEv').textContent = `◀ ${t('btn.prev')}`;
+    $('#ckNextEv').textContent = `${t('btn.next')} ▶`;
+    const dosBtn = wrap.querySelector('#ckWingLeft [data-ck-drawer="timeline"]');
+    if (dosBtn) dosBtn.textContent = t('btn.dossiers');
+    $('#ckFocusCamBtn').textContent = t('btn.focus3d');
+    const camLbls = {orrery: 'hud.cam3d', top: 'hud.camTop', horizon: 'hud.camEdge'};
+    wrap.querySelectorAll('[data-cam]').forEach((b) => {
+      const k = camLbls[b.dataset.cam];
+      if (k) b.textContent = t(k);
+    });
+    $('#ckResetCam').textContent = `↺ ${t('btn.reset')}`;
+    const loptLbls = {
+      showNatal: 'term.natal',
+      showDrishti: 'term.drishti',
+      showBindus: 'term.bindus',
+      showTrails: 'term.trails',
+      alignLagnaEast: 'term.lagnaEast',
+    };
+    wrap.querySelectorAll('[data-lopt]').forEach((b) => {
+      const k = loptLbls[b.dataset.lopt];
+      if (k) b.textContent = t(k);
+    });
+    $('#ckBirthJump').textContent = t('btn.birth');
+    $('#ckTodayJump').textContent = t('btn.today');
+  }
+
   function findClosestEventIdx(events, age) {
     let best = 0;
     let bestD = Infinity;
@@ -290,12 +358,12 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
       return;
     }
     drawer.hidden = false;
-    const meta = DRAWER_META[openDrawer];
-    $('#ckDrawerTitle').textContent = meta.title;
-    $('#ckDrawerSub').textContent = meta.sub;
+    $('#ckDrawerTitle').textContent = t(`drawer.${openDrawer}.title`);
+    $('#ckDrawerSub').textContent = t(`drawer.${openDrawer}.sub`);
 
     const darkKey = isDarkTheme() ? 'dark' : 'light';
-    const renderKey = `${openDrawer}|${darkKey}|${appState.profile.birth.jd}|${appState.age.toFixed(3)}|${appState.tracked}|${appState.chartMode}|${appState.spouseChartMode}|${appState.spouseTab}|${appState.timelineScale}|${appState.evCategory}|${appState.selectedMahaIdx}|${appState.spouseProfile?.birth.jd || ''}|${appState.spouseProfile?.birth.name || ''}|${JSON.stringify(appState.activeDims)}|${JSON.stringify(appState.profile.settings)}|${appState.customEvents.length}`;
+    const langKey = getLang();
+    const renderKey = `${openDrawer}|${darkKey}|${langKey}|${appState.profile.birth.jd}|${appState.age.toFixed(3)}|${appState.tracked}|${appState.chartMode}|${appState.spouseChartMode}|${appState.spouseTab}|${appState.timelineScale}|${appState.evCategory}|${appState.selectedMahaIdx}|${appState.spouseProfile?.birth.jd || ''}|${appState.spouseProfile?.birth.name || ''}|${JSON.stringify(appState.activeDims)}|${JSON.stringify(appState.profile.settings)}|${appState.customEvents.length}`;
     if (!force && renderKey === lastDrawerRenderKey) return;
     lastDrawerRenderKey = renderKey;
 
@@ -333,11 +401,12 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     const {natal, transit, activeDasha, lifeScores, tarabala, chandrashtama} = astro;
 
     profileRoller.update(profiles, activeProfileId);
+    syncStaticChromeLabels();
 
     wrap.classList.toggle('zen', zenMode);
     $('#ckThemeBtn').textContent = themeLabel();
     $('#ckZenBtn').setAttribute('aria-pressed', String(zenMode));
-    $('#ckZenBtn').textContent = zenMode ? 'Show HUD' : 'Zen';
+    $('#ckZenBtn').textContent = zenMode ? t('btn.showHud') : t('btn.zen');
 
     // Update Today's Daily Pulse status button
     const verdict = computeDailyVerdict(todayAstro);
@@ -353,40 +422,44 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     const b = profile.birth;
     const tzStr = `UTC${b.tz >= 0 ? '+' : ''}${b.tz}`;
     const shortPlace = (b.placeName || '').split(',').slice(0, 2).join(',').trim();
-    const dobPretty = fromJulianDay(b.jd, b.tz).displayDate;
+    const dobCal = fromJulianDay(b.jd, b.tz);
+    const dobPretty = formatDisplayDate(dobCal.year, dobCal.month, dobCal.day);
+    const lagNm = rashiName(natal.lagna.rashi);
+    const moonRashiNm = rashiName(moonN.rashi);
+    const moonNakNm = nakshatraName(moonN.nakshatra);
     $('#ckBirthLine').textContent = `· ${b.name} · ${dobPretty} ${b.time} · ${shortPlace}`;
-    $('#ckSub').textContent = `${natal.lagna.rashiName} Lagna · ${moonN.rashiName} Rashi · ${moonN.nakshatraName} P${moonN.pada} · ${tzStr}`;
-    $('#ckIdBlock').title = `${b.name} — Born ${dobPretty} at ${b.time} (${tzStr}) in ${b.placeName}\n${natal.lagna.rashiName} Lagna · ${moonN.rashiName} Rashi · ${moonN.nakshatraName} Pada ${moonN.pada}\nTithi: ${natal.panchanga.paksha} ${natal.panchanga.tithiName} · ${natal.panchanga.vara} · Yoga: ${natal.panchanga.yoga}`;
+    $('#ckSub').textContent = `${lagNm} ${t('term.lagna')} · ${moonRashiNm} ${t('term.rashi')} · ${moonNakNm} P${moonN.pada} · ${tzStr}`;
+    $('#ckIdBlock').title = `${b.name} — ${t('term.born')} ${dobPretty} ${b.time} (${tzStr}) · ${b.placeName}\n${lagNm} ${t('term.lagna')} · ${moonRashiNm} ${t('term.rashi')} · ${moonNakNm} ${t('term.pada')} ${moonN.pada}\n${t('term.tithi')}: ${pakshaName(natal.panchanga.paksha)} ${tithiName(natal.panchanga.tithiNum)} · ${varaName(natal.panchanga.varaIdx)}`;
 
     // Left HUD Card 1: Life-Force Gauges (using high-contrast theme-aligned palette!)
     $('#ckCompScore').textContent = `${lifeScores.composite}`;
-    $('#ckTaraSub').textContent = `Tarabala: ${tarabala.name} (${tarabala.badge}) · ${astro.cal.displayDate}`;
-    $('#ckGauges').innerHTML = DIM_DEFS.map((d) => {
-      const val = lifeScores[d.key];
-      const col = dimCols[d.key];
+    $('#ckTaraSub').textContent = `${t('term.tarabala')}: ${tarabalaName(tarabala.num)} (${tarabalaBadge(tarabala.num)}) · ${formatDisplayDate(astro.cal.year, astro.cal.month, astro.cal.day)}`;
+    $('#ckGauges').innerHTML = DIM_KEYS.map((key) => {
+      const val = lifeScores[key];
+      const col = dimCols[key];
       return `<div class="ck-gauge-row">
-        <div class="ck-gauge-lbl"><span>${d.label}</span><b>${val}</b></div>
+        <div class="ck-gauge-lbl"><span>${dimName(key)}</span><b>${val}</b></div>
         <div class="ck-gauge-bar"><div class="ck-gauge-fill" style="width:${val}%;background:${col}"></div></div>
       </div>`;
     }).join('');
 
-    const starLord = GRAHAS[moonN.nakshatraLord]?.sanskrit || '';
+    const starLord = grahaName(moonN.nakshatraLord);
     const alerts = [
-      `<span class="badge badge-gold" title="Janma Nakshatra (Birth Star) · Ruler: ${starLord}">★ ${moonN.nakshatraName} P${moonN.pada}</span>`,
+      `<span class="badge badge-gold" title="${t('term.janmaNakshatra')} · ${starLord}">★ ${moonNakNm} P${moonN.pada}</span>`,
     ];
     if (lifeScores.sadeSati) {
-      alerts.push(`<span class="badge badge-violet">Sade Sati · ${lifeScores.sadePhase || 'Active'}</span>`);
+      alerts.push(`<span class="badge badge-violet">${t('term.sadeSati')} · ${lifeScores.sadePhase || ''}</span>`);
     } else {
-      alerts.push(`<span class="badge badge-good">Sade Sati Clear</span>`);
+      alerts.push(`<span class="badge badge-good">${t('term.sadeSatiClear')}</span>`);
     }
-    if (chandrashtama) alerts.push(`<span class="badge badge-accent">Chandrashtama</span>`);
-    alerts.push(`<span class="badge badge-blue">Guru H${transit.grahas[4].house} (${natal.bindusByRashi[transit.grahas[4].rashi]}b)</span>`);
+    if (chandrashtama) alerts.push(`<span class="badge badge-accent">${t('term.chandrashtama')}</span>`);
+    alerts.push(`<span class="badge badge-blue">${grahaName(4)} H${transit.grahas[4].house} (${natal.bindusByRashi[transit.grahas[4].rashi]}b)</span>`);
     $('#ckAlerts').innerHTML = alerts.join('');
 
     // Left HUD Card 2: Active Chapter & Nearest Turning Point
     const maha = activeDasha.maha;
     const mahaPct = clamp(((age - maha.startAge) / Math.max(0.1, maha.endAge - maha.startAge)) * 100, 2, 100);
-    $('#ckDashaLine').textContent = `${maha.name} → ${activeDasha.antar.subName} → ${activeDasha.pratyantarName} (${maha.startDate.slice(0, 4)}–${maha.endDate.slice(0, 4)})`;
+    $('#ckDashaLine').textContent = `${grahaName(maha.lord)} → ${grahaName(activeDasha.antar.subLord)} → ${grahaName(activeDasha.pratyantarLord)} (${maha.startDate.slice(0, 4)}–${maha.endDate.slice(0, 4)})`;
     $('#ckMahaProg').style.width = `${mahaPct.toFixed(1)}%`;
 
     const cIdx = findClosestEventIdx(allEvents, age);
@@ -396,7 +469,7 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
       const blurb = ev.summary || ev.formula || ev.detailedNarrative || '';
       $('#ckActiveEvent').innerHTML = `
         <div class="row" style="justify-content:space-between;gap:6px;margin-bottom:3px">
-          <span class="ck-quest-tag" style="color:${col}">${ev.category} · Age ${ev.age.toFixed(1)}y</span>
+          <span class="ck-quest-tag" style="color:${col}">${ev.category} · ${t('term.age')} ${ev.age.toFixed(1)}y</span>
           <span class="ck-hud-sub">${ev.windowLabel || ev.dateStr}</span>
         </div>
         <div class="ck-quest-title">${ev.title}</div>
@@ -406,13 +479,13 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
 
     // Right HUD Card 3: Crisp Single-Row Mini Kundali & Selected Graha Inspector
     $('#ckChartTabs').innerHTML = COMPACT_CHART_TABS.map(
-      (ct) => `<button type="button" class="ck-mini-tab ${chartMode === ct.id ? 'active' : ''}" data-ck-cm="${ct.id}" data-kbd="K" title="${ct.label} Chart · Press K to cycle">${ct.label}</button>`,
+      (ct) => `<button type="button" class="ck-mini-tab ${chartMode === ct.id ? 'active' : ''}" data-ck-cm="${ct.id}" data-kbd="K" title="${t(ct.key)} · Key K">${t(ct.key)}</button>`,
     ).join('');
     renderKundali($('#ckKundaliSvg'), natal, transit, chartMode, tracked, 360, 250);
 
     $('#ckGrahaPills').innerHTML = GRAHAS.map(
-      (g) => `<button type="button" class="ck-g-btn ${g.i === tracked ? 'active' : ''}" data-ck-graha="${g.i}" title="${g.sanskrit} (${g.english}) · Keys [ / ] cycle Grahas">
-        <span class="p-dot" style="background:${g.color}"></span>${g.code}
+      (g) => `<button type="button" class="ck-g-btn ${g.i === tracked ? 'active' : ''}" data-ck-graha="${g.i}" title="${grahaName(g.i)} (${grahaAlt(g.i)}) · [ / ]">
+        <span class="p-dot" style="background:${g.color}"></span>${grahaShort(g.i)}
       </button>`,
     ).join('');
 
@@ -420,16 +493,16 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     const nG = natal.grahas[tracked];
     $('#ckGrahaReadout').innerHTML = `
       <div class="row" style="justify-content:space-between;gap:6px;margin-bottom:5px">
-        <b style="font-size:13px">${tG.glyph} ${tG.sanskrit} <span style="opacity:.7">(${tG.english})</span></b>
-        <span class="badge ${tG.retro ? 'badge-accent' : 'badge-good'}">${tG.retro ? 'Vakri' : 'Margi'} · ${nG.shadbalaRupas}R</span>
+        <b style="font-size:13px">${tG.glyph} ${grahaName(tracked)} <span style="opacity:.7">(${grahaAlt(tracked)})</span></b>
+        <span class="badge ${tG.retro ? 'badge-accent' : 'badge-good'}">${tG.retro ? t('term.retrograde') : t('term.direct')} · ${nG.shadbalaRupas}R</span>
       </div>
       <div class="ck-g-meta">
-        <div><span>TRANSIT</span><b>${tG.rashiName} ${tG.degFormatted} (H${tG.house})</b></div>
-        <div><span>TRANSIT STAR</span><b>${tG.nakshatraName} P${tG.pada}</b></div>
-        <div><span>NATAL</span><b>${nG.rashiName} (H${nG.house}) · ${nG.dignity.split(' ')[0]}</b></div>
-        <div><span>NATAL STAR</span><b>${nG.nakshatraName} P${nG.pada}</b></div>
-        <div><span>ROLE</span><b>${nG.functional.role}</b></div>
-        <div><span>DRISHTI</span><b>Houses ${tG.aspectedHouses.join(', ')}</b></div>
+        <div><span>${t('term.transit').toUpperCase()}</span><b>${rashiName(tG.rashi)} ${tG.degFormatted} (H${tG.house})</b></div>
+        <div><span>${t('hud.transitStar').toUpperCase()}</span><b>${nakshatraName(tG.nakshatra)} P${tG.pada}</b></div>
+        <div><span>${t('term.natal').toUpperCase()}</span><b>${rashiName(nG.rashi)} (H${nG.house}) · ${dignityName(nG.dignity)}</b></div>
+        <div><span>${t('hud.natalStar').toUpperCase()}</span><b>${nakshatraName(nG.nakshatra)} P${nG.pada}</b></div>
+        <div><span>${t('hud.role').toUpperCase()}</span><b>${nG.functional.role}</b></div>
+        <div><span>${t('hud.drishti').toUpperCase()}</span><b>H${tG.aspectedHouses.join(', H')}</b></div>
       </div>
     `;
 
@@ -444,7 +517,7 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     $('#ckAge').textContent = `${age.toFixed(1)}y`;
 
     const playBtn = $('#ckPlay');
-    playBtn.textContent = playing ? '⏸ Pause' : '▶ Play';
+    playBtn.textContent = playing ? `⏸ ${t('btn.pause')}` : `▶ ${t('btn.play')}`;
     playBtn.setAttribute('aria-pressed', String(playing));
     $('#ckSpeedBtn').textContent = playSpeeds[playSpeedIdx]?.label || '3 mo/s';
 
@@ -552,6 +625,7 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
 
   return {
     el: wrap,
+    langPicker,
     update,
     setDrawer,
     getOpenDrawer: () => openDrawer,

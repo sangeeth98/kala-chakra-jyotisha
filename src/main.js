@@ -16,11 +16,22 @@ import {
   toJulianDay,
 } from './engine/ephemeris.js';
 import {loadStore, makeProfileId, removeProfile, saveStore, upsertProfile} from './engine/profile-store.js';
+import {
+  formatDisplayDate,
+  getLang,
+  initLanguage,
+  nakshatraName,
+  onLangChange,
+  rashiName,
+  setLanguage,
+  t,
+} from './i18n/index.js';
 import {createBirthModal} from './ui/birth-modal.js';
 import {createChronoOdometer} from './ui/chrono-odometer.js';
 import {createCockpit} from './ui/cockpit.js';
 import {computeDailyVerdict, createDailyModal} from './ui/daily-modal.js';
 import {createHelpModal} from './ui/help-modal.js';
+import {createLanguagePicker} from './ui/lang-picker.js';
 import {createOnboardingView} from './ui/onboarding.js';
 import {createProfileRoller} from './ui/profile-roller.js';
 import {applyThemePreference, cycleThemePreference, getThemePreference, onThemeChange, themeLabel} from './ui/theme.js';
@@ -217,6 +228,7 @@ function bootApp() {
           <div id="readerProfileHost" class="reader-profile-host"></div>
           <button type="button" id="btnDailyOpen" class="btn btn-sm daily-pill-btn">Today</button>
           <button type="button" id="btnEnterCockpit" class="btn btn-sm btn-cockpit-switch">3D Cockpit</button>
+          <div id="readerLangHost"></div>
           <button type="button" id="btnThemeReader" class="btn btn-sm" title="Switch Theme: Auto (Device) / Dark / Light">Auto</button>
           <button type="button" id="btnHelpOpen" class="btn btn-sm" title="Glossary &amp; Terms (Key ?)">? Guide</button>
         </div>
@@ -324,6 +336,10 @@ function bootApp() {
     onOpenManager: () => actions.openBirthModal(),
   });
 
+  const readerLangPicker = createLanguagePicker($('#readerLangHost'), {
+    buttonClass: 'btn btn-sm',
+  });
+
   const readerSeeker = createTimelineSeeker($('#readerSeekerHost'), {
     onSeek: (targetAge) => actions.setAgeDirect(targetAge),
     onFreqChange: (f) => actions.setSeekerFreq(f),
@@ -335,15 +351,31 @@ function bootApp() {
     onJumpDate: (y, m, d) => actions.setDateDirect(y, m, d),
   });
 
+  const READER_NAV_KEYS = {
+    observatory: 'nav.observatory',
+    timeline: 'nav.timeline',
+    calendar: 'nav.calendar',
+    dashas: 'nav.dashas',
+    spouse: 'nav.partner',
+  };
+
   function renderReaderChrome(appState) {
     readerProfileRoller.update(profiles, activeProfileId);
+    readerLangPicker.update();
+    readerEl.querySelector('.brand-title').textContent = t('app.title');
+    $('#btnEnterCockpit').textContent = t('btn.3dCockpit');
+    $('#btnHelpOpen').textContent = t('btn.guide');
+    $('#trNatal').textContent = t('btn.birth');
+    $('#trToday').textContent = t('btn.today');
+
     const moonN = profile.natal.grahas[1];
     const b = profile.birth;
     const tzStr = `UTC${b.tz >= 0 ? '+' : ''}${b.tz}`;
-    const dobPretty = fromJulianDay(b.jd, b.tz).displayDate;
+    const dobCal = fromJulianDay(b.jd, b.tz);
+    const dobPretty = formatDisplayDate(dobCal.year, dobCal.month, dobCal.day);
     $('#topProfileSub').innerHTML = `
       <div><b>${b.name}</b> · ${dobPretty} ${b.time} · ${b.placeName}</div>
-      <div>${profile.natal.lagna.rashiName} Lagna · ${moonN.rashiName} Rashi · ${moonN.nakshatraName} P${moonN.pada} · ${tzStr}</div>
+      <div>${rashiName(profile.natal.lagna.rashi)} ${t('term.lagna')} · ${rashiName(moonN.rashi)} ${t('term.rashi')} · ${nakshatraName(moonN.nakshatra)} P${moonN.pada} · ${tzStr}</div>
     `;
     const verdict = computeDailyVerdict(cachedTodayAstro);
     const dBtn = $('#btnDailyOpen');
@@ -357,12 +389,21 @@ function bootApp() {
     trAge.textContent = `${age.toFixed(1)}y`;
 
     const playBtn = $('#trPlay');
-    playBtn.textContent = playing ? '⏸ Pause' : '▶ Play';
+    playBtn.textContent = playing ? `⏸ ${t('btn.pause')}` : `▶ ${t('btn.play')}`;
     playBtn.setAttribute('aria-pressed', String(playing));
     $('#trSpeedBtn').textContent = PLAY_SPEEDS[playSpeedIdx]?.label || '3 mo/s';
 
-    readerEl.querySelectorAll('[data-nav]').forEach((btn) => {
+    readerEl.querySelectorAll('.nav-tabs [data-nav]').forEach((btn) => {
       btn.setAttribute('aria-selected', String(btn.dataset.nav === activeTab));
+      const navDef = NAV_TABS.find((x) => x.id === btn.dataset.nav);
+      const k = READER_NAV_KEYS[btn.dataset.nav];
+      if (navDef && k) btn.innerHTML = `<span aria-hidden="true">${navDef.icon}</span> ${t(k)}`;
+    });
+    readerEl.querySelectorAll('.mobile-nav [data-nav]').forEach((btn) => {
+      btn.setAttribute('aria-selected', String(btn.dataset.nav === activeTab));
+      const lblEl = btn.querySelector('span:last-child');
+      const k = READER_NAV_KEYS[btn.dataset.nav];
+      if (lblEl && k) lblEl.textContent = t(k);
     });
   }
 
@@ -763,6 +804,10 @@ function bootApp() {
     onboarding.refreshTheme();
     renderAll();
   });
+  onLangChange(() => {
+    onboarding.refreshLang();
+    renderAll();
+  });
 
   const CHART_MODE_CYCLE = ['north', 'south', 'navamsha', 'dashamsha', 'transit'];
   const VIEW_KEYS = {
@@ -861,9 +906,19 @@ function bootApp() {
     if (kl === 'y') { actions.openDailyModal(); e.preventDefault(); return; }
     if (kl === 'h' && isCockpitActive()) { cockpit.toggleZen(); e.preventDefault(); return; }
     if (kl === 'm') { actions.cycleTheme(); e.preventDefault(); return; }
+    if (kl === 'w') {
+      if (isCockpitActive()) cockpit.langPicker.toggle();
+      else readerLangPicker.toggle();
+      e.preventDefault();
+      return;
+    }
   });
 
   renderAll();
+  initLanguage().then(() => {
+    onboarding.refreshLang();
+    renderAll();
+  });
 
   // Auto-open Daily Pulse briefing once per calendar day ONLY for returning users with a saved profile
   if (profile) {
@@ -895,9 +950,11 @@ function bootApp() {
         settings,
         cockpitActive: isCockpitActive(),
         themePreference: getThemePreference(),
+        lang: getLang(),
         seekerFreq,
       };
     },
+    setLanguage,
   };
 }
 

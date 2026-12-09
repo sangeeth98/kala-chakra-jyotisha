@@ -4,6 +4,7 @@
 
 import {loadGeoCore, searchGeoAtlas} from '../engine/geo-atlas.js';
 import {estimateTimezone, reverseGeocode, searchRemotePlaces} from '../engine/places.js';
+import {t} from '../i18n/index.js';
 import {createGlobe3D} from './globe-3d.js';
 import {createRegionCascade} from './region-cascade.js';
 
@@ -310,31 +311,50 @@ export function createBirthModal({onSave, onSwitchProfile, onDeleteProfile}) {
     if (onSave) onSave(targetRole, payload, targetRole === 'primary' && !editingId);
   });
 
+  function applyLabels() {
+    $('#bmClose').textContent = `✕ ${t('btn.close')}`;
+    const barLbl = $('#bmProfilesBar span');
+    if (barLbl) barLbl.textContent = t('bm.savedBar');
+    $('#bmAddNewBtn').textContent = t('btn.addProfile');
+    dlg.querySelector('label[for="bmName"]').textContent = t('ob.fullName');
+    dlg.querySelector('label[for="bmDate"]').textContent = t('ob.dob').replace(/\s*\*$/, '');
+    dlg.querySelector('label[for="bmTime"]').textContent = t('ob.tobExact');
+    dlg.querySelector('label[for="bmPlaceSearch"]').textContent = t('ob.locationSearch');
+    $('#bmPlaceSearch').placeholder = t('ob.locationPlaceholder');
+    dlg.querySelector('label[for="bmPlaceLabel"]').textContent = t('ob.selectedPlace');
+    dlg.querySelector('label[for="bmLat"]').textContent = t('ob.lat');
+    dlg.querySelector('label[for="bmLon"]').textContent = t('ob.lon');
+    dlg.querySelector('label[for="bmTz"]').textContent = t('ob.tz');
+    $('#bmDeleteBtn').textContent = t('btn.delete');
+    $('#bmCancel').textContent = t('btn.cancel');
+  }
+
   return {
     open(role, currentData, profilesList = [], startNew = false) {
       targetRole = role;
       allProfiles = profilesList || [];
+      applyLabels();
       if (role === 'spouse') {
         editingId = null;
-        $('#bmTitle').textContent = 'Enter Partner Birth Details';
-        $('#bmSub').textContent = 'Add your partner’s birth date, time, and place for 36-point Ashtakoota & Joint Life Timeline.';
-        $('#bmSubmit').textContent = 'Analyze Compatibility & Joint Timeline';
+        $('#bmTitle').textContent = t('sp.enterPartner');
+        $('#bmSub').textContent = t('drawer.spouse.sub');
+        $('#bmSubmit').textContent = t('sp.computeSynastry');
         dlg.showModal();
         fillForm(currentData, !currentData);
         renderProfileChips();
       } else if (startNew) {
         editingId = null;
-        $('#bmTitle').textContent = 'Add New Birth Profile';
-        $('#bmSub').textContent = 'Profiles are saved in your browser — hover and scroll the topbar name to switch anytime.';
-        $('#bmSubmit').textContent = 'Create & Switch to Profile';
+        $('#bmTitle').textContent = t('bm.newTitle');
+        $('#bmSub').textContent = t('bm.sub');
+        $('#bmSubmit').textContent = t('bm.saveNew');
         dlg.showModal();
         fillForm(null, true);
         renderProfileChips();
       } else {
         editingId = currentData?.id || null;
-        $('#bmTitle').textContent = currentData?.name ? `Edit Profile · ${currentData.name}` : 'Profiles & Birth Details';
-        $('#bmSub').textContent = 'Hover & scroll the profile name in the topbar to switch profiles, or add more below.';
-        $('#bmSubmit').textContent = 'Save Profile Changes';
+        $('#bmTitle').textContent = currentData?.name ? t('bm.editTitle', {name: currentData.name}) : t('bm.newTitle');
+        $('#bmSub').textContent = t('bm.sub');
+        $('#bmSubmit').textContent = t('bm.saveChanges');
         dlg.showModal();
         fillForm(currentData, !currentData);
         renderProfileChips();

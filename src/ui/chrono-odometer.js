@@ -6,8 +6,7 @@
 // - On release / scroll pause, the vertical tape smoothly retracts back into the sleek drum box
 
 import {clamp, GRAHAS, SIDEREAL_YEAR, toJulianDay} from '../engine/ephemeris.js';
-
-const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+import {formatMonthShort, grahaName, t} from '../i18n/index.js';
 
 function daysInMonth(year, month) {
   return new Date(year, month, 0).getDate();
@@ -82,7 +81,7 @@ export function createChronoOdometer(container, {onJumpAge, onJumpDate, compact 
         while (m < 1) { m += 12; y--; }
         while (m > 12) { m -= 12; y++; }
         items.push({
-          text: MONTHS[m - 1],
+          text: formatMonthShort(m).toUpperCase(),
           sub: y !== cal.year ? String(y).slice(2) : '',
           active: off === 0,
           dim: Math.abs(off),
@@ -99,7 +98,7 @@ export function createChronoOdometer(container, {onJumpAge, onJumpDate, compact 
         const mNum = dt.getUTCMonth();
         items.push({
           text: String(dNum).padStart(2, '0'),
-          sub: mNum !== cal.month - 1 ? MONTHS[mNum] : '',
+          sub: mNum !== cal.month - 1 ? formatMonthShort(mNum + 1).toUpperCase() : '',
           active: off === 0,
           dim: Math.abs(off),
         });
@@ -117,7 +116,7 @@ export function createChronoOdometer(container, {onJumpAge, onJumpDate, compact 
           items.push({text: '', sub: '', active: false, dim: Math.abs(off), disabled: true});
         } else {
           items.push({
-            text: GRAHAS[d.lord].sanskrit,
+            text: grahaName(d.lord),
             sub: `${Math.round(d.startAge)}–${Math.min(100, Math.round(d.endAge))}y`,
             color: GRAHAS[d.lord].color,
             active: off === 0,
@@ -139,7 +138,7 @@ export function createChronoOdometer(container, {onJumpAge, onJumpDate, compact 
         items.push({text: '', sub: '', active: false, dim: Math.abs(off), disabled: true});
       } else {
         items.push({
-          text: a.subName,
+          text: grahaName(a.subLord),
           sub: a.startDate.slice(0, 4),
           color: GRAHAS[a.subLord].color,
           active: off === 0,
@@ -259,6 +258,12 @@ export function createChronoOdometer(container, {onJumpAge, onJumpDate, compact 
   function update(appState) {
     lastState = appState;
     const {cal, activeDasha} = appState.astro;
+    const lblMap = {day: 'odo.dd', month: 'odo.mm', year: 'odo.yyyy', maha: 'term.era', bhukti: 'term.bhukti'};
+    wrap.querySelectorAll('[data-odo-col]').forEach((colEl) => {
+      const kEl = colEl.querySelector('.odo-k');
+      const key = lblMap[colEl.dataset.odoCol];
+      if (kEl && key) kEl.textContent = t(key).toUpperCase();
+    });
     const setVal = (id, text, color) => {
       const el = wrap.querySelector(`[data-odo-val="${id}"]`);
       if (!el) return;
@@ -266,10 +271,10 @@ export function createChronoOdometer(container, {onJumpAge, onJumpDate, compact 
       if (color) el.style.setProperty('--odo-accent', color);
     };
     setVal('day', String(cal.day).padStart(2, '0'));
-    setVal('month', MONTHS[cal.month - 1]);
+    setVal('month', formatMonthShort(cal.month).toUpperCase());
     setVal('year', String(cal.year));
-    setVal('maha', activeDasha.maha.name, GRAHAS[activeDasha.maha.lord].color);
-    setVal('bhukti', activeDasha.antar.subName, GRAHAS[activeDasha.antar.subLord].color);
+    setVal('maha', grahaName(activeDasha.maha.lord), GRAHAS[activeDasha.maha.lord].color);
+    setVal('bhukti', grahaName(activeDasha.antar.subLord), GRAHAS[activeDasha.antar.subLord].color);
 
     if (activeCol) renderActiveTape();
   }

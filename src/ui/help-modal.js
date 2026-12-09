@@ -1,22 +1,25 @@
-// Beginner-Friendly Searchable "?" Guide & Vedic Astrology Glossary Modal
+// Beginner-Friendly Searchable "?" Guide, Keyboard Shortcuts & Vedic Astrology Glossary Modal
 
 import {GRAHAS} from '../engine/ephemeris.js';
 import {GLOSSARY} from '../engine/glossary.js';
 import {SHORTCUT_GROUPS} from '../engine/shortcuts.js';
+import {grahaAlt, grahaName, t} from '../i18n/index.js';
 import {wireLightDismiss} from './birth-modal.js';
 
 const CATS = [
-  ['ALL', 'All'],
-  ['SHORTCUTS', 'Keyboard Shortcuts'],
-  ['GUIDE', 'Quickstart'],
-  ['CORE', 'Basics'],
-  ['GRAHAS', '9 Planets'],
-  ['CHART', 'Charts & Vargas'],
-  ['DASHAS', 'Dashas & Timing'],
-  ['STRENGTH', 'Strength & Roles'],
-  ['LIFE', 'Calendar'],
-  ['SPOUSE', 'Spouse Analysis'],
+  ['ALL', 'help.catAll', 'All'],
+  ['SHORTCUTS', 'help.catShortcuts', 'Keyboard Shortcuts'],
+  ['GUIDE', null, 'Quickstart'],
+  ['CORE', null, 'Basics'],
+  ['GRAHAS', null, '9 Planets'],
+  ['CHART', null, 'Charts & Vargas'],
+  ['DASHAS', null, 'Dashas & Timing'],
+  ['STRENGTH', null, 'Strength & Roles'],
+  ['LIFE', 'nav.calendar', 'Calendar'],
+  ['SPOUSE', 'nav.partner', 'Partner'],
 ];
+
+const GROUP_KEYS = ['kbd.nav', 'kbd.orrery', 'kbd.kundali', 'kbd.chrono', 'kbd.workspace'];
 
 export function createHelpModal() {
   const dlg = document.createElement('dialog');
@@ -26,60 +29,19 @@ export function createHelpModal() {
   dlg.innerHTML = `
     <div class="modal-head">
       <div>
-        <h2 id="hmTitle" style="font-size:17px;font-weight:800">Vedic Astrology (Jyotisha) Field Guide &amp; Glossary</h2>
-        <div style="font-size:12px;color:var(--ink-mute)">Plain-English explanations of every term, chart, timing clock, and control used in this observatory.</div>
+        <h2 id="hmTitle" style="font-size:17px;font-weight:800"></h2>
+        <div id="hmSub" style="font-size:12px;color:var(--ink-mute)"></div>
       </div>
-      <button type="button" class="btn btn-sm" id="hmClose">✕ Close</button>
+      <button type="button" class="btn btn-sm" id="hmClose"></button>
     </div>
     <div class="modal-body">
       <div class="row" style="gap:8px;margin-bottom:12px">
-        <input id="hmSearch" class="input" type="search" placeholder="Search any concept (e.g. Lagna, Rahu, Double Transit, Tarabala, Ashtakoota, D-9)..." autofocus style="flex:1;min-inline-size:220px"/>
+        <input id="hmSearch" class="input" type="search" autofocus style="flex:1;min-inline-size:220px"/>
       </div>
-      <div id="hmCats" class="row" style="gap:5px;margin-bottom:14px">
-        ${CATS.map(([id, lbl], i) => `<button type="button" class="btn btn-sm ${i === 0 ? 'active' : ''}" data-hcat="${id}">${lbl}</button>`).join('')}
-      </div>
-
-      <section id="hmShortcutsBox" class="kbd-guide-box" aria-label="Keyboard Shortcuts Reference">
-        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
-          <div style="font-size:10.5px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:var(--accent)">Keyboard Shortcuts (Browser-Safe · Plain Keys)</div>
-          <span style="font-size:11px;color:var(--ink-mute)">Ignored while typing or holding Ctrl/Cmd</span>
-        </div>
-        <div class="kbd-groups-grid">
-          ${SHORTCUT_GROUPS.map(
-            (grp) => `
-            <div class="kbd-group-card">
-              <div class="kbd-group-title">${grp.title}</div>
-              <div class="kbd-list">
-                ${grp.items
-                  .map(
-                    (it) => `<div class="kbd-row">
-                      <span>${it.label}</span>
-                      <span class="kbd-keys">${it.keys.map((k) => `<kbd>${k}</kbd>`).join(' ')}</span>
-                    </div>`,
-                  )
-                  .join('')}
-              </div>
-            </div>`,
-          ).join('')}
-        </div>
-      </section>
-
-      <div id="hmGrahaRef" style="padding:12px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);margin-bottom:14px">
-        <div style="font-size:10.5px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:var(--accent);margin-bottom:8px">9 Navagrahas Color &amp; Domain Reference</div>
-        <div class="grid-metrics">
-          ${GRAHAS.map(
-            (g) => `
-            <div style="display:flex;gap:8px;align-items:flex-start;padding:7px 9px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border)">
-              <span style="display:inline-flex;width:24px;height:24px;border-radius:50%;background:${g.color};color:#fff;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex-shrink:0">${g.glyph}</span>
-              <div style="min-inline-size:0">
-                <div style="font-size:12px;font-weight:800">${g.sanskrit} · ${g.english}</div>
-                <div style="font-size:11px;color:var(--ink-mute);line-height:1.35">${g.signification}</div>
-              </div>
-            </div>`,
-          ).join('')}
-        </div>
-      </div>
-
+      <div id="hmCats" class="row" style="gap:5px;margin-bottom:14px"></div>
+      <section id="hmShortcutsBox" class="kbd-guide-box" aria-label="Keyboard Shortcuts Reference"></section>
+      <div id="hmGrahaRef" style="padding:12px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border);margin-bottom:14px"></div>
+      <div id="hmNote" style="font-size:11.5px;color:var(--ink-mute);margin-bottom:10px"></div>
       <div id="hmList" class="grid-2" style="gap:12px"></div>
     </div>
   `;
@@ -88,9 +50,63 @@ export function createHelpModal() {
 
   let cat = 'ALL';
   const searchIn = dlg.querySelector('#hmSearch');
+  const catsEl = dlg.querySelector('#hmCats');
   const listEl = dlg.querySelector('#hmList');
   const shortcutsBox = dlg.querySelector('#hmShortcutsBox');
   const grahaRef = dlg.querySelector('#hmGrahaRef');
+
+  const renderChrome = () => {
+    dlg.querySelector('#hmTitle').textContent = t('help.title');
+    dlg.querySelector('#hmSub').textContent = t('help.sub');
+    dlg.querySelector('#hmClose').textContent = `✕ ${t('btn.close')}`;
+    searchIn.placeholder = t('help.searchPlaceholder');
+    dlg.querySelector('#hmNote').textContent = t('help.glossaryNote');
+
+    catsEl.innerHTML = CATS.map(
+      ([id, key, fallback]) => `<button type="button" class="btn btn-sm ${cat === id ? 'active' : ''}" data-hcat="${id}">${key ? t(key) : fallback}</button>`,
+    ).join('');
+
+    shortcutsBox.innerHTML = `
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div style="font-size:10.5px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:var(--accent)">${t('help.shortcutsTitle')}</div>
+        <span style="font-size:11px;color:var(--ink-mute)">${t('help.shortcutsNote')}</span>
+      </div>
+      <div class="kbd-groups-grid">
+        ${SHORTCUT_GROUPS.map(
+          (grp, gi) => `
+          <div class="kbd-group-card">
+            <div class="kbd-group-title">${GROUP_KEYS[gi] ? t(GROUP_KEYS[gi]) : grp.title}</div>
+            <div class="kbd-list">
+              ${grp.items
+                .map(
+                  (it) => `<div class="kbd-row">
+                    <span>${it.label}</span>
+                    <span class="kbd-keys">${it.keys.map((k) => `<kbd>${k}</kbd>`).join(' ')}</span>
+                  </div>`,
+                )
+                .join('')}
+            </div>
+          </div>`,
+        ).join('')}
+      </div>
+    `;
+
+    grahaRef.innerHTML = `
+      <div style="font-size:10.5px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:var(--accent);margin-bottom:8px">${t('help.grahasTitle')}</div>
+      <div class="grid-metrics">
+        ${GRAHAS.map(
+          (g) => `
+          <div style="display:flex;gap:8px;align-items:flex-start;padding:7px 9px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border)">
+            <span style="display:inline-flex;width:24px;height:24px;border-radius:50%;background:${g.color};color:#fff;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex-shrink:0">${g.glyph}</span>
+            <div style="min-inline-size:0">
+              <div style="font-size:12px;font-weight:800">${grahaName(g.i)} · ${grahaAlt(g.i)}</div>
+              <div style="font-size:11px;color:var(--ink-mute);line-height:1.35">${g.signification}</div>
+            </div>
+          </div>`,
+        ).join('')}
+      </div>
+    `;
+  };
 
   const render = () => {
     const q = searchIn.value.trim().toLowerCase();
@@ -130,14 +146,15 @@ export function createHelpModal() {
       )
       .join('');
   };
+  renderChrome();
   render();
 
   searchIn.addEventListener('input', render);
-  dlg.querySelector('#hmCats').addEventListener('click', (e) => {
+  catsEl.addEventListener('click', (e) => {
     const c = e.target.closest('[data-hcat]')?.dataset.hcat;
     if (!c) return;
     cat = c;
-    dlg.querySelectorAll('[data-hcat]').forEach((b) => b.classList.toggle('active', b.dataset.hcat === c));
+    catsEl.querySelectorAll('[data-hcat]').forEach((b) => b.classList.toggle('active', b.dataset.hcat === c));
     render();
   });
   dlg.querySelector('#hmClose').addEventListener('click', () => dlg.close());
@@ -145,6 +162,7 @@ export function createHelpModal() {
   return {
     open(initialQuery = '') {
       if (initialQuery) searchIn.value = initialQuery;
+      renderChrome();
       render();
       dlg.showModal();
     },

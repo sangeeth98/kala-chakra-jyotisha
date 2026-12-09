@@ -3,24 +3,36 @@
 // smooth path interpolation, personal milestone journal, and per-event AI deep dive.
 
 import {clamp, fromJulianDay, GRAHAS, sampleLifeCurves, SIDEREAL_YEAR} from '../engine/ephemeris.js';
+import {dimName, grahaName, grahaShort, t} from '../i18n/index.js';
 import {getChartPalette, getDimPalette, isDarkTheme, planetInk} from './theme.js';
 
 const SCALES = [
-  {id: 'life', label: '100 Years'},
-  {id: 'maha', label: 'Active Era'},
-  {id: 'decade', label: 'Decade (±5y)'},
-  {id: 'year', label: '1 Year'},
+  {id: 'life', key: 'tl.fullLife'},
+  {id: 'maha', key: 'tl.activeMaha'},
+  {id: 'decade', key: 'tl.decade'},
+  {id: 'year', key: 'tl.oneYear'},
 ];
 
 const DIM_DEFS = [
-  {key: 'artha', label: 'Artha · Career'},
-  {key: 'dharma', label: 'Dharma · Purpose'},
-  {key: 'kama', label: 'Kama · Love'},
-  {key: 'moksha', label: 'Moksha · Peace'},
-  {key: 'vitality', label: 'Vitality · Health'},
+  {key: 'artha'},
+  {key: 'dharma'},
+  {key: 'kama'},
+  {key: 'moksha'},
+  {key: 'vitality'},
 ];
 
-const CATS = ['ALL', 'MAJOR', 'DASHA', 'CAREER', 'LOVE', 'HOME', 'KARMIC', 'AWAKENING', 'PERSONAL'];
+const CAT_KEYS = {
+  ALL: 'tl.filterAll',
+  MAJOR: 'tl.filterMajor',
+  DASHA: 'tl.filterDasha',
+  CAREER: 'tl.filterCareer',
+  LOVE: 'tl.filterLove',
+  HOME: 'tl.filterHome',
+  KARMIC: 'tl.filterKarmic',
+  AWAKENING: 'tl.filterAwakening',
+  PERSONAL: 'tl.filterPersonal',
+};
+const CATS = Object.keys(CAT_KEYS);
 
 // Smooth quadratic midpoint spline eliminates harsh jagged sawtooth noise while preserving every peak
 function buildSmoothPath(pts) {
@@ -102,9 +114,9 @@ export function renderTimelineView(container, appState, actions) {
   // Mahadasha / Antardasha dividers
   const bands = timelineScale === 'maha' || timelineScale === 'decade'
     ? activeDasha.maha.antardashas.map((ad, idx) => ({
-        start: ad.startAge, end: ad.endAge, label: `${activeDasha.maha.code}–${ad.subName}`, idx,
+        start: ad.startAge, end: ad.endAge, label: `${grahaShort(activeDasha.maha.lord)}–${grahaName(ad.subLord)}`, idx,
       }))
-    : profile.dashaData.dashas.map((d) => ({start: d.startAge, end: d.endAge, label: d.name, idx: d.index}));
+    : profile.dashaData.dashas.map((d) => ({start: d.startAge, end: d.endAge, label: grahaName(d.lord), idx: d.index}));
 
   for (const b of bands) {
     if (b.end < startAge || b.start > endAge) continue;
@@ -230,11 +242,11 @@ export function renderTimelineView(container, appState, actions) {
       <section class="card" aria-label="Multi-Scale Life Horizon">
         <div class="card-head">
           <div>
-            <h2 class="card-title">Life Horizon · ${profile.birth.name}</h2>
-            <div class="card-subtitle">Shaded bands mark Shani Sade Sati cycles · Composite ${lifeScores.composite}/100 · Guru H${lifeScores.jupFromLagna} (${lifeScores.jupBindus} Bindus)</div>
+            <h2 class="card-title">${t('tl.horizonTitle')} · ${profile.birth.name}</h2>
+            <div class="card-subtitle">${t('daily.lifeScore')} ${lifeScores.composite}/100 · ${grahaName(4)} H${lifeScores.jupFromLagna} (${lifeScores.jupBindus} ${t('term.bindus')})</div>
           </div>
           <div class="row" style="gap:4px">
-            ${SCALES.map((s) => `<button type="button" class="btn btn-sm ${timelineScale === s.id ? 'active' : ''}" data-tl-scale="${s.id}">${s.label}</button>`).join('')}
+            ${SCALES.map((s) => `<button type="button" class="btn btn-sm ${timelineScale === s.id ? 'active' : ''}" data-tl-scale="${s.id}">${t(s.key)}</button>`).join('')}
           </div>
         </div>
 
@@ -247,11 +259,11 @@ export function renderTimelineView(container, appState, actions) {
               return `
               <button type="button" class="btn btn-sm" data-tl-dim="${d.key}" aria-pressed="${isOn}" style="${isOn ? `background:${col};border-color:${col};color:${textCol}` : ''}">
                 <span class="p-dot" style="background:${isOn ? textCol : col}"></span>
-                ${d.label}: <b>${lifeScores[d.key]}</b>
+                ${dimName(d.key)}: <b>${lifeScores[d.key]}</b>
               </button>`;
             }).join('')}
           </div>
-          ${lifeScores.sadeSati ? `<span class="badge badge-violet">Sade Sati · ${lifeScores.sadePhase || lifeScores.sadeSatiPhase || 'Active'}</span>` : ''}
+          ${lifeScores.sadeSati ? `<span class="badge badge-violet">${t('term.sadeSati')} · ${lifeScores.sadePhase || lifeScores.sadeSatiPhase || ''}</span>` : ''}
         </div>
 
         <div class="table-wrap" style="border:0;background:transparent" tabindex="0" role="region" aria-label="Interactive Life Curve">
@@ -260,7 +272,7 @@ export function renderTimelineView(container, appState, actions) {
       </section>
 
       <details class="astro-details">
-        <summary>+ Record a Personal Life Milestone</summary>
+        <summary>${t('tl.addMilestone')}</summary>
         <form id="customEvForm" class="stack" style="gap:10px;margin-top:12px">
           <div class="form-grid">
             <div class="field">
@@ -294,12 +306,12 @@ export function renderTimelineView(container, appState, actions) {
 
       <section class="card" aria-label="Life-Changing Event Dossiers">
         <div class="card-head">
-          <h2 class="card-title" id="evSectionTitle">Life-Changing Chapters (${initialCards.count})</h2>
-          <input id="evSearchInput" class="input" type="search" value="${evSearch || ''}" placeholder="Filter events (Career, Sade Sati, Marriage)..." style="max-inline-size:280px;font-size:13px;padding:6px 10px"/>
+          <h2 class="card-title" id="evSectionTitle">${t('tl.milestones')} (${initialCards.count})</h2>
+          <input id="evSearchInput" class="input" type="search" value="${evSearch || ''}" placeholder="Filter events..." style="max-inline-size:280px;font-size:13px;padding:6px 10px"/>
         </div>
 
         <div class="row" style="gap:5px;margin-bottom:14px">
-          ${CATS.map((c) => `<button type="button" class="btn btn-sm ${evCategory === c ? 'active' : ''}" data-ev-cat="${c}">${c}</button>`).join('')}
+          ${CATS.map((c) => `<button type="button" class="btn btn-sm ${evCategory === c ? 'active' : ''}" data-ev-cat="${c}">${t(CAT_KEYS[c])}</button>`).join('')}
         </div>
 
         <div id="evCardsList" class="stack" style="gap:12px">${initialCards.html}</div>

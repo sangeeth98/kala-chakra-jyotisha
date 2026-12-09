@@ -1229,10 +1229,12 @@ export function buildMonthAlmanac(profile, year, month, settings = DEFAULT_SETTI
     // Detect planetary sign ingresses (Sun, Mars, Mercury, Jupiter, Venus, Saturn)
     const currRashis = raw.map((r) => Math.floor(r.lon / 30));
     const ingresses = [];
+    const ingressItems = [];
     if (prevRashis) {
       for (const pIdx of [0, 2, 3, 4, 5, 6]) {
         if (currRashis[pIdx] !== prevRashis[pIdx]) {
           ingresses.push(`${GRAHAS[pIdx].glyph} ${GRAHAS[pIdx].sanskrit} → ${RASHIS[currRashis[pIdx]].sanskrit}`);
+          ingressItems.push({graha: pIdx, glyph: GRAHAS[pIdx].glyph, rashi: currRashis[pIdx]});
         }
       }
     }
@@ -1262,7 +1264,7 @@ export function buildMonthAlmanac(profile, year, month, settings = DEFAULT_SETTI
       moonRashi, moonRashiName: RASHIS[moonRashi].sanskrit,
       moonNak, moonNakName: NAKSHATRAS[moonNak].name,
       tarabala, chandrashtama, dayRating,
-      ingresses, dashaShift, activeDasha,
+      ingresses, ingressItems, dashaShift, activeDasha,
     });
   }
 

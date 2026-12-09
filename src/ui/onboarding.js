@@ -5,7 +5,9 @@
 
 import {loadGeoCore, searchGeoAtlas} from '../engine/geo-atlas.js';
 import {estimateTimezone, reverseGeocode, searchRemotePlaces} from '../engine/places.js';
+import {t} from '../i18n/index.js';
 import {createGlobe3D} from './globe-3d.js';
+import {createLanguagePicker} from './lang-picker.js';
 import {createRegionCascade} from './region-cascade.js';
 import {themeLabel} from './theme.js';
 
@@ -17,49 +19,48 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
       <div class="row" style="gap:10px">
         <span class="brand-mark" aria-hidden="true">${brandSvg}</span>
         <div>
-          <div class="brand-title">Kala-Chakra · Jyotisha Observatory</div>
-          <div class="card-subtitle">Sidereal birth chart, 3D planetary astrolabe, life timeline &amp; partner synastry</div>
+          <div id="obBrandTitle" class="brand-title">${t('app.fullTitle')}</div>
+          <div id="obBrandTag" class="card-subtitle">${t('app.tagline')}</div>
         </div>
       </div>
       <div class="row" style="gap:6px">
+        <div id="obLangHost"></div>
         <button type="button" id="obThemeBtn" class="btn btn-sm">Auto</button>
-        <button type="button" id="obHelpBtn" class="btn btn-sm">? Guide</button>
+        <button type="button" id="obHelpBtn" class="btn btn-sm">${t('btn.guide')}</button>
       </div>
     </header>
 
     <main class="onboard-main">
       <section class="card onboard-card" aria-labelledby="obHeading">
         <div class="onboard-head">
-          <h1 id="obHeading" class="onboard-title">Create Your Birth Profile</h1>
-          <p class="onboard-sub">
-            Enter your name, date, time, and birthplace to compute your Lahiri sidereal Kundali, Janma Nakshatra, 120-year Vimshottari Dashas, and live 3D sky. Saved locally in your browser—add as many family or partner profiles as you like.
-          </p>
+          <h1 id="obHeading" class="onboard-title">${t('ob.title')}</h1>
+          <p id="obSubText" class="onboard-sub">${t('ob.sub')}</p>
         </div>
 
         <form id="obForm" class="stack" style="gap:14px" novalidate>
           <div class="form-grid">
             <div class="field">
-              <label for="obName">Name <span aria-hidden="true">*</span></label>
-              <input id="obName" name="name" class="input" type="text" required autocomplete="name" enterkeyhint="next" placeholder="e.g., Sangeeth / Ananya" data-error="obNameErr"/>
+              <label id="obNameLbl" for="obName">${t('ob.name')}</label>
+              <input id="obName" name="name" class="input" type="text" required autocomplete="name" enterkeyhint="next" placeholder="${t('ob.namePlaceholder')}" data-error="obNameErr"/>
               <div id="obNameErr" class="field-error">Enter a name for this profile.</div>
             </div>
             <div class="field">
-              <label for="obDate">Date of Birth <span aria-hidden="true">*</span></label>
+              <label id="obDateLbl" for="obDate">${t('ob.dob')}</label>
               <input id="obDate" name="date" class="input" type="date" required min="1850-01-01" max="2035-12-31" enterkeyhint="next" data-error="obDateErr"/>
               <div id="obDateErr" class="field-error">Choose a valid birth date (1850–2035).</div>
             </div>
             <div class="field">
-              <label for="obTime">Time of Birth (24h Local) <span aria-hidden="true">*</span></label>
+              <label id="obTimeLbl" for="obTime">${t('ob.tob')}</label>
               <input id="obTime" name="time" class="input" type="time" step="60" required value="06:30" enterkeyhint="next" aria-describedby="obTimeHint" data-error="obTimeErr"/>
-              <span id="obTimeHint" class="field-hint">Exact minute sharpens Lagna &amp; D-9; use 12:00 if unknown.</span>
+              <span id="obTimeHint" class="field-hint">${t('ob.tobHint')}</span>
               <div id="obTimeErr" class="field-error">Enter a valid 24-hour birth time.</div>
             </div>
           </div>
 
           <div class="field">
-            <label for="obPlaceSearch">Birth Location (City, District, State, Prefecture, or Address) <span aria-hidden="true">*</span></label>
-            <input id="obPlaceSearch" name="placeSearch" class="input" type="search" placeholder="Search any city, district, state, prefecture, county (e.g., Madurai, Kyoto, Surrey, Austin)..." autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"/>
-            <div id="obSearchStatus" class="field-hint">Search worldwide (250 countries · 4,963 states/prefectures/counties + OpenStreetMap), browse below, or spin &amp; zoom the 3D globe.</div>
+            <label id="obLocLbl" for="obPlaceSearch">${t('ob.location')}</label>
+            <input id="obPlaceSearch" name="placeSearch" class="input" type="search" placeholder="${t('ob.locationPlaceholder')}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"/>
+            <div id="obSearchStatus" class="field-hint">${t('ob.locationHint')}</div>
             <div id="obResults" class="search-results" hidden></div>
           </div>
 
@@ -69,7 +70,7 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
 
           <div class="onboard-loc-bar">
             <div>
-              <div class="metric-k">SELECTED BIRTHPLACE</div>
+              <div id="obSelPlaceLbl" class="metric-k">${t('ob.selectedPlace')}</div>
               <div id="obLocReadout" style="font-size:13.5px;font-weight:700;color:var(--ink)">Not selected yet — search above or tap the map</div>
             </div>
             <span id="obCoordBadge" class="badge badge-mute mono">--</span>
@@ -77,30 +78,30 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
           <div id="obLocErr" class="field-error field-error-standalone" hidden>Please search a birthplace or tap a spot on the map.</div>
 
           <details class="astro-details">
-            <summary>Edit exact coordinates &amp; UTC timezone manually</summary>
+            <summary id="obCoordSummary">Edit exact coordinates &amp; UTC timezone manually</summary>
             <div class="form-grid" style="margin-top:10px">
               <div class="field">
-                <label for="obPlaceLabel">Place Label</label>
+                <label for="obPlaceLabel">${t('ob.selectedPlace')}</label>
                 <input id="obPlaceLabel" name="placeName" class="input" type="text" placeholder="City, State"/>
               </div>
               <div class="field">
-                <label for="obLat">Latitude (°N)</label>
+                <label for="obLat">${t('ob.lat')}</label>
                 <input id="obLat" name="lat" class="input" type="number" step="0.0001" min="-75" max="75"/>
               </div>
               <div class="field">
-                <label for="obLon">Longitude (°E)</label>
+                <label for="obLon">${t('ob.lon')}</label>
                 <input id="obLon" name="lon" class="input" type="number" step="0.0001" min="-180" max="180"/>
               </div>
               <div class="field">
-                <label for="obTz">UTC Offset (hrs, IST = 5.5)</label>
+                <label for="obTz">${t('ob.tz')}</label>
                 <input id="obTz" name="tz" class="input" type="number" step="0.25" min="-12" max="14" value="5.5"/>
               </div>
             </div>
           </details>
 
           <div class="row" style="justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid var(--border)">
-            <span style="font-size:12px;color:var(--ink-mute)">100% private · computed locally in your browser</span>
-            <button type="submit" id="obSubmit" class="btn btn-primary">Compute Chart &amp; Open Observatory</button>
+            <span id="obPrivacyTxt" style="font-size:12px;color:var(--ink-mute)">${t('ob.privacy')}</span>
+            <button type="submit" id="obSubmit" class="btn btn-primary">${t('btn.computeChart')}</button>
           </div>
         </form>
       </section>
@@ -298,14 +299,38 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
     });
   });
 
+  const langPicker = createLanguagePicker($('#obLangHost'), {buttonClass: 'btn btn-sm'});
+
+  function refreshLang() {
+    langPicker.update();
+    $('#obBrandTitle').textContent = t('app.fullTitle');
+    $('#obBrandTag').textContent = t('app.tagline');
+    $('#obThemeBtn').textContent = themeLabel();
+    $('#obHelpBtn').textContent = t('btn.guide');
+    $('#obHeading').textContent = t('ob.title');
+    $('#obSubText').textContent = t('ob.sub');
+    $('#obNameLbl').textContent = t('ob.name');
+    $('#obName').placeholder = t('ob.namePlaceholder');
+    $('#obDateLbl').textContent = t('ob.dob');
+    $('#obTimeLbl').textContent = t('ob.tob');
+    $('#obTimeHint').textContent = t('ob.tobHint');
+    $('#obLocLbl').textContent = t('ob.location');
+    $('#obPlaceSearch').placeholder = t('ob.locationPlaceholder');
+    $('#obSearchStatus').textContent = t('ob.locationHint');
+    $('#obSelPlaceLbl').textContent = t('ob.selectedPlace');
+    $('#obPrivacyTxt').textContent = t('ob.privacy');
+    $('#obSubmit').textContent = t('btn.computeChart');
+  }
+
   $('#obThemeBtn').addEventListener('click', () => onCycleTheme());
   $('#obHelpBtn').addEventListener('click', () => onOpenHelp());
 
   return {
     el: wrap,
+    langPicker,
     show() {
       wrap.hidden = false;
-      $('#obThemeBtn').textContent = themeLabel();
+      refreshLang();
       setTimeout(() => globe.draw(), 50);
     },
     hide() {
@@ -314,5 +339,6 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
     refreshTheme() {
       $('#obThemeBtn').textContent = themeLabel();
     },
+    refreshLang,
   };
 }

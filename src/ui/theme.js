@@ -2,6 +2,8 @@
 // Follows modern-web-guidance: dark-mode & dark-mode-toggle
 // Default = System/Device preference (no stored value, <meta name="color-scheme" content="light dark">).
 
+import {t} from '../i18n/index.js';
+
 const SCHEME_KEY = 'color-scheme';
 const mqDark = window.matchMedia('(prefers-color-scheme: dark)');
 
@@ -53,8 +55,8 @@ export function cycleThemePreference() {
 
 export function themeLabel() {
   const pref = getThemePreference();
-  if (pref === 'system') return isDarkTheme() ? 'Auto · Dark' : 'Auto · Light';
-  return pref === 'dark' ? 'Dark' : 'Light';
+  if (pref === 'system') return isDarkTheme() ? t('theme.autoDark') : t('theme.autoLight');
+  return pref === 'dark' ? t('theme.dark') : t('theme.light');
 }
 
 export function onThemeChange(cb) {

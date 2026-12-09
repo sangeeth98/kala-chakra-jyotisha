@@ -7,6 +7,7 @@
 //    powered by Rust WebAssembly & Multivariate OLS Linear Regression.
 
 import {RASHIS} from '../engine/ephemeris.js';
+import {kootaName, nakshatraName, rashiName, t} from '../i18n/index.js';
 import {
   loadCountryCities,
   loadGeoCore,
@@ -582,9 +583,9 @@ function mountFinderTab(host, appState, actions) {
         <section class="card finder-hero-best" aria-label="Strongest Regional Compatibility Cohort Window">
           <div class="card-head">
             <div>
-              <span class="badge badge-good">STRONGEST COHORT WINDOW (+${liftPts} PTS ABOVE AVG)</span>
+              <span class="badge badge-good">${t('sp.strongestCohort').toUpperCase()} (+${liftPts})</span>
               <h3 style="font-size:15.5px;font-weight:800;margin-top:5px">${best.regionSummary}</h3>
-              <div class="card-subtitle">Born <b>${best.dateWindow}</b> · <b>${best.timeWindow}</b> (${formatAgeGap(best.ageGap)})</div>
+              <div class="card-subtitle">${t('term.born')} <b>${best.dateWindow}</b> · <b>${best.timeWindow}</b> (${formatAgeGap(best.ageGap)})</div>
             </div>
             <div style="text-align:end">
               <div class="finder-big-score" style="color:var(--good)">${best.scoreHigh}</div>
@@ -598,22 +599,22 @@ function mountFinderTab(host, appState, actions) {
 
           <div class="finder-hero-metrics">
             <div class="metric-tile">
-              <div class="metric-k">ASHTAKOOTA BAND</div>
+              <div class="metric-k">${t('term.ashtakoota').toUpperCase()}</div>
               <div class="metric-v">${best.gunaRange} / 36</div>
-              <div class="metric-s">Guna Milan range</div>
+              <div class="metric-s">${t('sp.colGunaBand')}</div>
             </div>
             <div class="metric-tile">
-              <div class="metric-k">FAVORABLE LAGNAS</div>
+              <div class="metric-k">${t('term.lagna').toUpperCase()}</div>
               <div class="metric-v" style="font-size:13px">${best.favorableLagnas.slice(0, 2).join(' · ')}</div>
-              <div class="metric-s">D-9: ${best.navLagnaName}</div>
+              <div class="metric-s">D-9: ${rashiName(best.navLagna)}</div>
             </div>
             <div class="metric-tile">
-              <div class="metric-k">PEAK JANMA STAR</div>
-              <div class="metric-v">${best.nakshatraName} P${best.pada}</div>
-              <div class="metric-s">${best.moonRashiName} Rashi</div>
+              <div class="metric-k">${t('term.janmaNakshatra').toUpperCase()}</div>
+              <div class="metric-v">${nakshatraName(best.nakshatra)} P${best.pada}</div>
+              <div class="metric-s">${rashiName(best.moonRashi)} ${t('term.rashi')}</div>
             </div>
             <div class="metric-tile">
-              <div class="metric-k">KUJA BALANCE</div>
+              <div class="metric-k">${t('term.kujaDosha').toUpperCase()}</div>
               <div class="metric-v" style="font-size:13px">${best.kujaLabel.includes('Balanced') ? 'Balanced' : best.kujaLabel.includes('No Kuja') ? 'Clear' : 'Review'}</div>
               <div class="metric-s">${best.kujaLabel}</div>
             </div>
@@ -627,9 +628,9 @@ function mountFinderTab(host, appState, actions) {
         <section class="card finder-hero-avg" aria-label="Typical Population Baseline Cohort">
           <div class="card-head">
             <div>
-              <span class="badge badge-blue">TYPICAL POPULATION COHORT (50TH PERCENTILE)</span>
+              <span class="badge badge-blue">${t('sp.typicalCohort').toUpperCase()}</span>
               <h3 style="font-size:15.5px;font-weight:800;margin-top:5px">${average.regionSummary}</h3>
-              <div class="card-subtitle">Typical window: <b>${average.dateWindow}</b> · <b>${average.timeWindow}</b></div>
+              <div class="card-subtitle">${average.dateWindow} · <b>${average.timeWindow}</b></div>
             </div>
             <div style="text-align:end">
               <div class="finder-big-score" style="color:var(--blue)">${summary.meanScore}</div>
@@ -710,8 +711,8 @@ function mountFinderTab(host, appState, actions) {
       <section class="card" aria-label="Top Ranked Regional Birth Cohort Windows">
         <div class="card-head">
           <div>
-            <h3 class="card-title">Top ${topMatches.length} Favorable Birth Cohort Windows</h3>
-            <div class="card-subtitle">Date ranges, local birth-time bands, and strongest matching districts/states — click any cohort to inspect a representative chart</div>
+            <h3 class="card-title">${t('sp.topCohorts', {n: topMatches.length})}</h3>
+            <div class="card-subtitle">Date ranges, local birth-time bands, and strongest matching districts/states</div>
           </div>
         </div>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Top Regional Birth Cohort Windows">
@@ -719,13 +720,13 @@ function mountFinderTab(host, appState, actions) {
             <thead>
               <tr>
                 <th>#</th>
-                <th>Birth Date Window</th>
-                <th>Local Time Band</th>
-                <th>Top Matching Region(s)</th>
-                <th>Lagna Band · Peak Star</th>
-                <th>Guna Band</th>
-                <th>Score Band (ŷ)</th>
-                <th>Action</th>
+                <th>${t('sp.colDateWindow')}</th>
+                <th>${t('sp.colTimeBand')}</th>
+                <th>${t('sp.colRegions')}</th>
+                <th>${t('sp.colChartBand')}</th>
+                <th>${t('sp.colGunaBand')}</th>
+                <th>${t('sp.colScoreBand')}</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
@@ -734,13 +735,13 @@ function mountFinderTab(host, appState, actions) {
                   (m, i) => `
                 <tr>
                   <th data-label="#">#${i + 1}</th>
-                  <td data-label="Date Window"><b>${m.dateWindow}</b> <span class="badge badge-mute" style="margin-inline-start:4px">${formatAgeGap(m.ageGap)}</span></td>
-                  <td data-label="Time Band"><span class="mono" style="font-size:11.5px;font-weight:700">${m.timeWindow}</span></td>
-                  <td data-label="Region(s)">${m.regionSummary}</td>
-                  <td data-label="Chart Band">${m.favorableLagnas.slice(0, 2).join('/')} · <b>${m.nakshatraName} P${m.pada}</b></td>
-                  <td data-label="Ashtakoota"><b>${m.gunaRange}</b> / 36</td>
-                  <td data-label="Score"><b style="color:var(--good)">${m.scoreRange}</b> <span style="color:var(--ink-mute);font-size:11px">(ŷ ${m.predY})</span></td>
-                  <td data-label="Simulate"><button type="button" class="btn btn-sm btn-primary" data-sim-idx="${i}">Sample Chart</button></td>
+                  <td data-label="${t('sp.colDateWindow')}"><b>${m.dateWindow}</b> <span class="badge badge-mute" style="margin-inline-start:4px">${formatAgeGap(m.ageGap)}</span></td>
+                  <td data-label="${t('sp.colTimeBand')}"><span class="mono" style="font-size:11.5px;font-weight:700">${m.timeWindow}</span></td>
+                  <td data-label="${t('sp.colRegions')}">${m.regionSummary}</td>
+                  <td data-label="${t('sp.colChartBand')}">${m.favorableLagnas.slice(0, 2).join('/')} · <b>${nakshatraName(m.nakshatra)} P${m.pada}</b></td>
+                  <td data-label="${t('sp.colGunaBand')}"><b>${m.gunaRange}</b> / 36</td>
+                  <td data-label="${t('sp.colScoreBand')}"><b style="color:var(--good)">${m.scoreRange}</b> <span style="color:var(--ink-mute);font-size:11px">(ŷ ${m.predY})</span></td>
+                  <td data-label=""><button type="button" class="btn btn-sm btn-primary" data-sim-idx="${i}">${t('sp.sampleChart')}</button></td>
                 </tr>`,
                 )
                 .join('')}
@@ -1097,34 +1098,34 @@ function renderAnalysisTab(host, appState, actions) {
     host.innerHTML = `
       <div class="stack" style="max-inline-size:780px;margin:8px auto">
         <section class="card" style="text-align:center;padding:28px 20px">
-          <h2 style="font-size:clamp(1.2rem, 1rem + 0.9vw, 1.55rem);font-weight:800">Partner &amp; Joint Life Analysis</h2>
+          <h2 style="font-size:clamp(1.2rem, 1rem + 0.9vw, 1.55rem);font-weight:800">${t('drawer.spouse.title')}</h2>
           <p style="color:var(--ink-sec);max-inline-size:600px;margin:10px auto 18px;font-size:13.5px">
-            Enter a partner’s birth date, time, and birthplace to compare both charts side by side across shared calendar years.
+            ${t('drawer.spouse.sub')}
           </p>
           <div class="grid-metrics" style="text-align:start;margin-bottom:20px">
             <div style="padding:12px;border-radius:10px;background:var(--bg-subtle)">
-              <b style="color:var(--violet)">Ashtakoota (36 Points)</b>
-              <p style="margin:4px 0 0;font-size:12.5px;color:var(--ink-sec)">All 8 Kootas (Varna, Vashya, Tara, Yoni, Maitri, Gana, Bhakoot, Nadi) with classical cancellations.</p>
+              <b style="color:var(--violet)">${t('sp.ashtakootaTitle')}</b>
+              <p style="margin:4px 0 0;font-size:12.5px;color:var(--ink-sec)">${['varna', 'vashya', 'tara', 'yoni', 'maitri', 'gana', 'bhakoot', 'nadi'].map((id) => kootaName(id)).join(' · ')}</p>
             </div>
             <div style="padding:12px;border-radius:10px;background:var(--bg-subtle)">
-              <b style="color:var(--accent)">Mutual Synastry &amp; D-9</b>
+              <b style="color:var(--accent)">${t('term.kujaDosha')} &amp; D-9</b>
               <p style="margin:4px 0 0;font-size:12.5px;color:var(--ink-sec)">House activations by Jupiter, Venus, and Saturn, plus Kuja balance and Navamsha axis.</p>
             </div>
             <div style="padding:12px;border-radius:10px;background:var(--bg-subtle)">
-              <b style="color:var(--good)">Joint Life Timeline</b>
+              <b style="color:var(--good)">${t('nav.timeline')}</b>
               <p style="margin:4px 0 0;font-size:12.5px;color:var(--ink-sec)">Calendar-aligned dual Dasha curves showing shared peaks and mutual cushioning during Sade Sati.</p>
             </div>
           </div>
           <div class="row" style="justify-content:center;gap:10px">
-            <button type="button" class="btn btn-primary" id="spEnterCustom">Enter Partner Birth Details</button>
+            <button type="button" class="btn btn-primary" id="spEnterCustom">${t('sp.enterPartner')}</button>
           </div>
         </section>
 
         <details class="hypo-lab-disclosure">
-          <summary>Advanced · Explore hypothetical match windows (3D Globe + WASM lab)</summary>
+          <summary>${t('sp.advancedLab')}</summary>
           <div class="hypo-lab-body">
-            <span>Spin a 3D globe to pick countries, states, prefectures, or districts and run a Rust WASM + linear regression sweep for hypothetical best and average matches.</span>
-            <button type="button" class="btn btn-sm" id="spOpenFinder">Open Hypothetical Lab</button>
+            <span>Spin a 3D globe to pick countries, states, prefectures, or districts and run a Rust WASM + linear regression sweep for regional cohort windows.</span>
+            <button type="button" class="btn btn-sm" id="spOpenFinder">${t('sp.openLab')}</button>
           </div>
         </details>
       </div>
@@ -1206,9 +1207,9 @@ function renderAnalysisTab(host, appState, actions) {
           <div>
             <h2 style="font-size:18px;font-weight:800">${profile.birth.name} &amp; ${spouseProfile.birth.name}</h2>
             <div style="font-size:12.5px;color:var(--ink-mute);margin-top:2px">
-              <b>${profile.birth.name}:</b> ${RASHIS[profile.natal.lagna.rashi].sanskrit} Lagna · ${profile.natal.grahas[1].rashiName} Rashi · ${profile.natal.grahas[1].nakshatraName} P${profile.natal.grahas[1].pada} (${profile.birth.date})
+              <b>${profile.birth.name}:</b> ${rashiName(profile.natal.lagna.rashi)} ${t('term.lagna')} · ${rashiName(profile.natal.grahas[1].rashi)} ${t('term.rashi')} · ${nakshatraName(profile.natal.grahas[1].nakshatra)} P${profile.natal.grahas[1].pada} (${profile.birth.date})
               &nbsp;|&nbsp;
-              <b>${spouseProfile.birth.name}:</b> ${RASHIS[spouseProfile.natal.lagna.rashi].sanskrit} Lagna · ${spouseProfile.natal.grahas[1].rashiName} Rashi · ${spouseProfile.natal.grahas[1].nakshatraName} P${spouseProfile.natal.grahas[1].pada} (${spouseProfile.birth.date})
+              <b>${spouseProfile.birth.name}:</b> ${rashiName(spouseProfile.natal.lagna.rashi)} ${t('term.lagna')} · ${rashiName(spouseProfile.natal.grahas[1].rashi)} ${t('term.rashi')} · ${nakshatraName(spouseProfile.natal.grahas[1].nakshatra)} P${spouseProfile.natal.grahas[1].pada} (${spouseProfile.birth.date})
             </div>
           </div>
           <div class="row" style="gap:6px">
@@ -1221,7 +1222,7 @@ function renderAnalysisTab(host, appState, actions) {
       <div class="grid-2">
         <section class="card" aria-label="Ashtakoota 36-Point Guna Milan">
           <div class="card-head">
-            <h2 class="card-title">Ashtakoota Guna Milan (36 Points)</h2>
+            <h2 class="card-title">${t('sp.ashtakootaTitle')}</h2>
             <span class="badge badge-good">${ashtakoota.tier.label}</span>
           </div>
           <div class="row" style="gap:16px;align-items:center;margin-bottom:14px">
@@ -1230,10 +1231,10 @@ function renderAnalysisTab(host, appState, actions) {
               <circle cx="54" cy="54" r="44" fill="none" stroke="${ashtakoota.tier.color}" stroke-width="10" stroke-linecap="round"
                 stroke-dasharray="${(circ * pct).toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90 54 54)"/>
               <text x="54" y="52" text-anchor="middle" font-size="22" font-weight="800" fill="${pal.ink}">${ashtakoota.total}</text>
-              <text x="54" y="68" text-anchor="middle" font-size="10.5" font-weight="700" fill="${pal.inkMute}">OUT OF 36</text>
+              <text x="54" y="68" text-anchor="middle" font-size="10.5" font-weight="700" fill="${pal.inkMute}">/ 36</text>
             </svg>
             <div style="flex:1;min-inline-size:180px">
-              <div style="font-size:13px;font-weight:700;color:var(--ink)">Kuja (Manglik) Balance Check</div>
+              <div style="font-size:13px;font-weight:700;color:var(--ink)">${t('term.kujaDosha')}</div>
               <p style="margin:3px 0 0;font-size:12.5px;color:var(--ink-sec)">${kuja.verdict}</p>
             </div>
           </div>
@@ -1244,7 +1245,7 @@ function renderAnalysisTab(host, appState, actions) {
                 (k) => `
               <div style="padding:8px 10px;border-radius:8px;background:var(--bg-subtle)">
                 <div class="row" style="justify-content:space-between">
-                  <b style="font-size:12.5px">${k.name} <span style="font-weight:500;color:var(--ink-mute)">· ${k.pair}</span></b>
+                  <b style="font-size:12.5px">${kootaName(k.name)} <span style="font-weight:500;color:var(--ink-mute)">· ${k.pair}</span></b>
                   <span class="badge ${k.score / k.max >= 0.7 ? 'badge-good' : k.score / k.max >= 0.4 ? 'badge-gold' : 'badge-accent'}">${k.score} / ${k.max}</span>
                 </div>
                 <div style="font-size:11.5px;color:var(--ink-sec);margin-top:2px">${k.desc}</div>

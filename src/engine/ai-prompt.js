@@ -3,6 +3,7 @@
 
 import {BHAVA_DOMAINS, NAKSHATRAS, RASHIS} from './ephemeris.js';
 import {buildSpouseAnalysis} from './synastry.js';
+import {getLang, getLangMeta, nakshatraName, rashiName} from '../i18n/index.js';
 
 export function buildJyotishaAIPrompt(profile, astro, {spouseProfile = null, focusEvent = null, mode = 'daily'} = {}) {
   const {birth, natal, settings} = profile;
@@ -43,7 +44,14 @@ export function buildJyotishaAIPrompt(profile, astro, {spouseProfile = null, foc
       ? `Give me a grounded Parashari Jyotisha reading for today (${cal.displayDate}) and my active ${activeDasha.maha.name}–${activeDasha.antar.subName} chapter. Cover: (1) how today's ${chandrashtama ? 'Chandrashtama and ' : ''}${tarabala.name} Tarabala affects decisions, (2) practical do's and don'ts today, and (3) what to focus on over the next 3 months.`
       : `Give me a thorough Parashari Jyotisha analysis of my chart, active ${activeDasha.maha.name}–${activeDasha.antar.subName} period, and upcoming turning points. Be concrete and specific.`;
 
-  return `Act as an experienced classical Parashari Jyotisha astrologer. Use the exact sidereal chart data below (do not recompute ephemeris).
+  const langCode = getLang();
+  const langMeta = getLangMeta(langCode);
+  const langInstruction =
+    langCode !== 'en'
+      ? `\nLANGUAGE REQUIREMENT: Please write your entire response in ${langMeta.native} (${langMeta.english}) using authentic ${langMeta.tradition} terminology (e.g., Lagna: ${rashiName(natal.lagna.rashi)}, Rashi: ${rashiName(moonN.rashi)}, Janma Nakshatra: ${nakshatraName(moonN.nakshatra)}).`
+      : '';
+
+  return `Act as an experienced classical Parashari Jyotisha astrologer. Use the exact sidereal chart data below (do not recompute ephemeris).${langInstruction}
 
 PROFILE:
 - Name: ${birth.name}

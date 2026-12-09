@@ -4,14 +4,13 @@
 // Year (12 Months), and Month (Daily Almanac strip).
 
 import {buildMonthAlmanac, clamp, GRAHAS, SIDEREAL_YEAR, toJulianDay} from '../engine/ephemeris.js';
-
-const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+import {formatMonthShort, getLang, grahaName, grahaShort, t, tarabalaName} from '../i18n/index.js';
 
 const FREQS = [
-  {id: 'life', label: '100Y'},
-  {id: 'era', label: 'Era'},
-  {id: 'year', label: 'Year'},
-  {id: 'month', label: 'Month'},
+  {id: 'life', key: 'seeker.100y'},
+  {id: 'era', key: 'seeker.era'},
+  {id: 'year', key: 'seeker.year'},
+  {id: 'month', key: 'seeker.month'},
 ];
 
 const CAT_COLORS = {
@@ -30,7 +29,7 @@ export function createTimelineSeeker(container, {onSeek, onFreqChange}) {
   wrap.className = 'seg-seeker';
   wrap.innerHTML = `
     <div class="seg-freqs" role="group" aria-label="Timeline Seeker Frequency">
-      ${FREQS.map((f, i) => `<button type="button" class="seg-freq-btn ${i === 0 ? 'active' : ''}" data-seg-freq="${f.id}">${f.label}</button>`).join('')}
+      ${FREQS.map((f, i) => `<button type="button" class="seg-freq-btn ${i === 0 ? 'active' : ''}" data-seg-freq="${f.id}">${t(f.key)}</button>`).join('')}
     </div>
     <div class="seg-track" tabindex="0" role="slider" aria-label="Slide segmented timeline bar to seek periods" aria-valuemin="0" aria-valuemax="100" aria-valuenow="36">
       <div class="seg-cells"></div>
@@ -67,8 +66,8 @@ export function createTimelineSeeker(container, {onSeek, onFreqChange}) {
           return {
             start: s,
             end: e,
-            label: g.sanskrit,
-            short: g.code,
+            label: grahaName(d.lord),
+            short: grahaShort(d.lord),
             sub: `${Math.round(s)}–${Math.round(e)}y`,
             color: g.color,
             active: age >= d.startAge && age < d.endAge,
@@ -94,8 +93,8 @@ export function createTimelineSeeker(container, {onSeek, onFreqChange}) {
             return {
               start: s,
               end: e,
-              label: `${maha.code}–${ad.subName}`,
-              short: ad.subCode,
+              label: `${grahaShort(maha.lord)}–${grahaName(ad.subLord)}`,
+              short: grahaShort(ad.subLord),
               sub: ad.startDate.slice(0, 4),
               color: g.color,
               active: age >= ad.startAge && age < ad.endAge,
@@ -116,11 +115,12 @@ export function createTimelineSeeker(container, {onSeek, onFreqChange}) {
         const m1 = m === 12 ? jd1 : toJulianDay(yr, m + 1, 1, 12 - tz);
         const s = clamp((m0 - profile.birth.jd) / SIDEREAL_YEAR, min, max);
         const e = clamp((m1 - profile.birth.jd) / SIDEREAL_YEAR, s, max);
+        const mLbl = formatMonthShort(m);
         segments.push({
           start: s,
           end: e,
-          label: MONTHS_SHORT[m - 1],
-          short: MONTHS_SHORT[m - 1].slice(0, 1),
+          label: mLbl,
+          short: mLbl,
           sub: `${yr}`,
           color: m % 2 === 0 ? '#38bdf8' : '#a78bfa',
           active: astro.cal.month === m,
@@ -153,7 +153,7 @@ export function createTimelineSeeker(container, {onSeek, onFreqChange}) {
           end: e,
           label: `${d.day}`,
           short: `${d.day}`,
-          sub: d.chandrashtama ? '8th' : d.tarabala.name.slice(0, 3),
+          sub: d.chandrashtama ? '8th' : tarabalaName(d.tarabala.num),
           color: col,
           active: astro.cal.day === d.day,
           compact: true,
@@ -163,6 +163,10 @@ export function createTimelineSeeker(container, {onSeek, onFreqChange}) {
   }
 
   function update(appState, externalFreq) {
+    wrap.querySelectorAll('[data-seg-freq]').forEach((b) => {
+      const fDef = FREQS.find((x) => x.id === b.dataset.segFreq);
+      if (fDef) b.textContent = t(fDef.key);
+    });
     if (externalFreq && externalFreq !== freq) {
       freq = externalFreq;
       wrap.querySelectorAll('[data-seg-freq]').forEach((b) => b.classList.toggle('active', b.dataset.segFreq === freq));
@@ -173,9 +177,9 @@ export function createTimelineSeeker(container, {onSeek, onFreqChange}) {
     spanMax = max;
     const total = Math.max(0.001, max - min);
 
-    // Rebuild rectangle segments whenever span/frequency changes or active segment shifts
+    // Rebuild rectangle segments whenever span/frequency/language changes or active segment shifts
     const activeIdx = segments.findIndex((s) => s.active);
-    const fullSig = `${sig}|${activeIdx}`;
+    const fullSig = `${getLang()}|${sig}|${activeIdx}`;
     if (fullSig !== lastCellsSig) {
       lastCellsSig = fullSig;
       cellsEl.innerHTML = segments

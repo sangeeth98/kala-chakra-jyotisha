@@ -7,6 +7,21 @@
 //   27 Nakshatra stars & Udaya Lagna) powering rich floating short-form decoding tooltips
 
 import {BHAVA_DOMAINS, D2R, GRAHAS, mod, NAKSHATRAS, RASHIS} from '../engine/ephemeris.js';
+import {
+  bhavaShort,
+  dignityName,
+  getLangMeta,
+  grahaName,
+  grahaPair,
+  grahaShort,
+  nakshatraName,
+  nakshatraShort,
+  rashiName,
+  rashiShort,
+  t,
+  tarabalaBadge,
+  tarabalaName,
+} from '../i18n/index.js';
 
 // Unit Quaternion [x, y, z, w] helpers
 function quatNorm(q) {
@@ -344,17 +359,17 @@ export function createOrrery3D(canvas, {onSelectGraha, onHoverInfo}) {
         clientX,
         clientY,
         color: g.color,
-        code: `${g.code}${g.retro && g.i < 7 ? '*' : ''}`,
-        tag: 'LIVE TRANSIT (GOCHARA)',
-        title: `${g.sanskrit} (${g.english})`,
+        code: `${grahaShort(g.i)}${g.retro && g.i < 7 ? '*' : ''}`,
+        tag: t('term.transit').toUpperCase(),
+        title: grahaPair(g.i),
         rows: [
-          ['Position', `${g.rashiName} (${RASHIS[g.rashi].english}) ${g.degFormatted}`],
-          ['House Now', `H${g.house} · ${BHAVA_DOMAINS[g.house - 1].short}`],
-          ['Nakshatra', `${g.nakshatraName} · Pada ${g.pada}`],
-          ['Motion & Role', `${g.retro ? 'Vakri (Retrograde)' : 'Margi (Direct)'} · ${nG.functional.role}`],
-          ['Drishti', `Aspects Houses ${g.aspectedHouses.join(', ')}`],
+          [t('term.rashi'), `${rashiName(g.rashi)} ${g.degFormatted}`],
+          [t('term.house'), `H${g.house} · ${bhavaShort(g.house)}`],
+          [t('term.nakshatra'), `${nakshatraName(g.nakshatra)} · ${t('term.pada')} ${g.pada}`],
+          [t('hud.role'), `${g.retro ? t('term.retrograde') : t('term.direct')} · ${nG.functional.role}`],
+          [t('term.drishti'), `H${g.aspectedHouses.join(', H')}`],
         ],
-        hint: 'Click to lock · [F] Focus 3D · [D] Drishti · [ / ] Prev/Next Graha',
+        hint: '[F] 3D · [D] Drishti · [ / ] Graha',
       };
     }
 
@@ -364,16 +379,16 @@ export function createOrrery3D(canvas, {onSelectGraha, onHoverInfo}) {
         clientX,
         clientY,
         color: g.color,
-        code: g.code,
-        tag: 'NATAL BIRTH ANCHOR (D-1)',
-        title: `Natal ${g.sanskrit} (${g.english})`,
+        code: grahaShort(g.i),
+        tag: `${t('term.natal').toUpperCase()} (D-1)`,
+        title: `${t('term.natal')} ${grahaPair(g.i)}`,
         rows: [
-          ['Birth Seat', `${g.rashiName} (${RASHIS[g.rashi].english}) ${g.degFormatted} · H${g.house}`],
-          ['Birth Star', `${g.nakshatraName} · Pada ${g.pada}`],
-          ['Strength', `${g.shadbalaRupas} Rupas · ${g.dignity}${g.vargottama ? ' · Vargottama' : ''}`],
-          ['Chart Role', `${g.functional.role}${g.functional.ownedHouses.length ? ` (Rules H${g.functional.ownedHouses.join(', H')})` : ''}`],
+          [t('term.rashi'), `${rashiName(g.rashi)} ${g.degFormatted} · H${g.house}`],
+          [t('term.nakshatra'), `${nakshatraName(g.nakshatra)} · ${t('term.pada')} ${g.pada}`],
+          [t('term.shadbala'), `${g.shadbalaRupas}R · ${dignityName(g.dignity)}${g.vargottama ? ' · Vargottama' : ''}`],
+          [t('hud.role'), `${g.functional.role}${g.functional.ownedHouses.length ? ` (H${g.functional.ownedHouses.join(', H')})` : ''}`],
         ],
-        hint: 'Click to select · [N] Toggle Natal · [K] Cycle Kundali',
+        hint: '[N] Natal · [K] Kundali',
       };
     }
 
@@ -384,15 +399,15 @@ export function createOrrery3D(canvas, {onSelectGraha, onHoverInfo}) {
         clientX,
         clientY,
         color: '#f97316',
-        code: 'LAGNA',
-        tag: 'EASTERN HORIZON ASCENDANT',
-        title: `${lag.rashiName} (${RASHIS[lag.rashi].english}) Rising`,
+        code: t('term.lagna').toUpperCase(),
+        tag: t('term.lagna').toUpperCase(),
+        title: `${rashiName(lag.rashi)} ${t('term.lagna')}`,
         rows: [
-          ['Degree', `${lag.degFormatted} · Anchors House 1 (Self & Vitality)`],
-          ['Chart Ruler', `${ruler.sanskrit} (${ruler.english}) seated in H${ruler.house} ${ruler.rashiName}`],
-          ['D-9 Lagna', `${RASHIS[lag.navamsha].sanskrit} (${RASHIS[lag.navamsha].english})`],
+          [t('term.house'), `${lag.degFormatted} · H1 (${bhavaShort(1)})`],
+          [t('hud.role'), `${grahaPair(ruler.i)} · H${ruler.house} ${rashiName(ruler.rashi)}`],
+          [`D-9 ${t('term.lagna')}`, rashiName(lag.navamsha)],
         ],
-        hint: 'Eastern rising horizon · [L] Toggle Lagna East / Aries Top',
+        hint: '[L] Lagna East / Aries Top',
       };
     }
 
@@ -400,47 +415,44 @@ export function createOrrery3D(canvas, {onSelectGraha, onHoverInfo}) {
       const r = target.id;
       const hNum = mod(r - natal.lagna.rashi, 12) + 1;
       const bindus = natal.bindusByRashi[r];
-      const lord = GRAHAS[RASHIS[r].lord];
-      const strength = bindus >= 30 ? 'Strong support (30+)' : bindus >= 26 ? 'Steady support' : 'Testing ground (<26)';
+      const lordIdx = RASHIS[r].lord;
       return {
         clientX,
         clientY,
         color: bindus >= 30 ? '#10b981' : bindus >= 26 ? '#f59e0b' : '#94a3b8',
-        code: `${RASHIS[r].code} · H${hNum}`,
-        tag: 'ZODIAC SIGN (RASHI) & HOUSE (BHAVA)',
-        title: `${RASHIS[r].sanskrit} (${RASHIS[r].english}) · House ${hNum}`,
+        code: `${rashiShort(r)} · H${hNum}`,
+        tag: `${t('term.rashi').toUpperCase()} & ${t('term.house').toUpperCase()}`,
+        title: `${rashiName(r)} · ${t('term.house')} ${hNum}`,
         rows: [
-          ['House Domain', BHAVA_DOMAINS[hNum - 1].short],
-          ['Sign Ruler', `${lord.sanskrit} (${lord.english})`],
-          ['Bindus (SAV)', `${bindus}b — ${strength}`],
-          ['Meaning', BHAVA_DOMAINS[hNum - 1].full],
+          [t('term.house'), bhavaShort(hNum)],
+          [t('hud.role'), grahaPair(lordIdx)],
+          [t('term.bindus'), `${bindus}b`],
         ],
-        hint: '[B] Toggle Bindu Towers · [V] Cycle 3D Camera',
+        hint: '[B] Bindus · [V] 3D Camera',
       };
     }
 
     if (target.type === 'nak') {
       const i = target.id;
       const nk = NAKSHATRAS[i];
-      const lord = GRAHAS[nk.lord];
       const isBirth = i === natal.grahas[1].nakshatra;
       const isLive = i === transit.grahas[1].nakshatra;
       const deg0 = (i * 360) / 27;
       const deg1 = ((i + 1) * 360) / 27;
-      const badge = isBirth ? 'Your Janma Nakshatra (Birth Star)' : isLive ? 'Live Transit Moon Star Today' : `Lunar Mansion #${i + 1} of 27`;
+      const badge = isBirth ? t('term.janmaNakshatra') : isLive ? `${t('term.transit')} ${grahaName(1)}` : `#${i + 1} / 27`;
       return {
         clientX,
         clientY,
         color: isBirth ? '#f97316' : isLive ? '#22d3ee' : '#a78bfa',
-        code: nk.name.slice(0, 4).toUpperCase(),
-        tag: 'NAKSHATRA (27 LUNAR MANSIONS)',
-        title: nk.name,
+        code: nakshatraShort(i),
+        tag: `${t('term.nakshatra').toUpperCase()} (27)`,
+        title: nakshatraName(i),
         rows: [
-          ['Status', badge],
-          ['Star Ruler', `${lord.sanskrit} (${lord.english}) — governs Vimshottari seed`],
-          ['Sidereal Arc', `${deg0.toFixed(1)}° – ${deg1.toFixed(1)}°`],
+          [t('term.nakshatra'), badge],
+          [t('term.dasha'), grahaPair(nk.lord)],
+          ['Arc', `${deg0.toFixed(1)}° – ${deg1.toFixed(1)}°`],
         ],
-        hint: '[T] Toggle Trails · [Space] Play / Pause sky motion',
+        hint: '[T] Trails · [Space] Play / Pause',
       };
     }
 
@@ -452,16 +464,16 @@ export function createOrrery3D(canvas, {onSelectGraha, onHoverInfo}) {
         clientX,
         clientY,
         color: '#22d3ee',
-        code: astro.activeDasha.shortCode,
-        tag: 'ACTIVE VIMSHOTTARI DASHA & BIRTH STAR',
-        title: `${maha.name} → ${antar.subName} → ${astro.activeDasha.pratyantarName}`,
+        code: `${grahaShort(maha.lord)} · ${grahaShort(antar.subLord)} · ${grahaShort(astro.activeDasha.pratyantarLord)}`,
+        tag: `${t('term.dasha').toUpperCase()} & ${t('term.janmaNakshatra').toUpperCase()}`,
+        title: `${grahaName(maha.lord)} → ${grahaName(antar.subLord)} → ${grahaName(astro.activeDasha.pratyantarLord)}`,
         rows: [
-          ['Mahadasha', `${maha.name} (${maha.startDate.slice(0, 4)}–${maha.endDate.slice(0, 4)})`],
-          ['Antardasha', `${antar.subName} sub-chapter`],
-          ['Janma Star', `${moonN.nakshatraName} · Pada ${moonN.pada} (${moonN.rashiName} Rashi)`],
-          ['Tarabala', `${astro.tarabala.name} (${astro.tarabala.badge})`],
+          [t('term.mahadasha'), `${grahaName(maha.lord)} (${maha.startDate.slice(0, 4)}–${maha.endDate.slice(0, 4)})`],
+          [t('term.antardasha'), grahaName(antar.subLord)],
+          [t('term.janmaNakshatra'), `${nakshatraName(moonN.nakshatra)} P${moonN.pada} (${rashiName(moonN.rashi)})`],
+          [t('term.tarabala'), `${tarabalaName(astro.tarabala.num)} (${tarabalaBadge(astro.tarabala.num)})`],
         ],
-        hint: 'Drag 360° · [V] Camera View · [R] Reset · [Space] Play',
+        hint: '[V] Camera · [R] Reset · [Space] Play',
       };
     }
 
@@ -598,8 +610,9 @@ export function createOrrery3D(canvas, {onSelectGraha, onHoverInfo}) {
 
         const [tx, ty, tz] = lonToWorld((a0 + a1) / 2, 279, -3);
         const tp = project(tx, ty, tz, w, h);
+        const uiFont = getLangMeta().cssFont ? `Inter, ${getLangMeta().cssFont}, sans-serif` : 'Inter, sans-serif';
         if (tp && tp.scale > 0.72) {
-          ctx.font = `${i === birthNak || i === currNak || isHovNak ? '800' : '600'} ${Math.max(7.5, 8.2 * tp.scale).toFixed(1)}px Inter, sans-serif`;
+          ctx.font = `${i === birthNak || i === currNak || isHovNak ? '800' : '600'} ${Math.max(7.5, 8.2 * tp.scale).toFixed(1)}px ${uiFont}`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillStyle =
@@ -607,7 +620,7 @@ export function createOrrery3D(canvas, {onSelectGraha, onHoverInfo}) {
             : i === birthNak ? (isDark ? '#fb923c' : '#c83e1d')
             : i === currNak ? (isDark ? '#22d3ee' : '#0284c7')
             : isDark ? 'rgba(203, 213, 225, 0.62)' : 'rgba(90, 96, 108, 0.78)';
-          ctx.fillText(NAKSHATRAS[i].name.slice(0, 4), tp.x, tp.y);
+          ctx.fillText(nakshatraShort(i), tp.x, tp.y);
         }
       }
     }
@@ -649,14 +662,15 @@ export function createOrrery3D(canvas, {onSelectGraha, onHoverInfo}) {
 
       const [lx, ly, lz] = lonToWorld(a0 + 15, 239, 1.5);
       const lp = project(lx, ly, lz, w, h);
+      const uiFontR = getLangMeta().cssFont ? `Inter, ${getLangMeta().cssFont}, sans-serif` : 'Inter, sans-serif';
       if (lp) {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = `800 ${Math.max(9.5, 11.0 * lp.scale).toFixed(1)}px Inter, sans-serif`;
+        ctx.font = `800 ${Math.max(9.0, 10.6 * lp.scale).toFixed(1)}px ${uiFontR}`;
         ctx.fillStyle = isHovR
           ? (isDark ? '#7dd3fc' : '#0369a1')
           : isLagnaR ? (isDark ? '#fbbf24' : '#c83e1d') : isDark ? '#f1f5f9' : '#1e2430';
-        ctx.fillText(`${RASHIS[r].glyph} ${RASHIS[r].code}`, lp.x, lp.y - 5.5 * lp.scale);
+        ctx.fillText(`${RASHIS[r].glyph} ${rashiShort(r)}`, lp.x, lp.y - 5.5 * lp.scale);
 
         ctx.font = `700 ${Math.max(7.5, 8.2 * lp.scale).toFixed(1)}px "JetBrains Mono", monospace`;
         ctx.fillStyle = isDark ? 'rgba(148, 163, 184, 0.86)' : '#5a606c';
@@ -739,18 +753,20 @@ export function createOrrery3D(canvas, {onSelectGraha, onHoverInfo}) {
       const pLb = project(lbx, lby, lbz, w, h);
       if (pLb) {
         const isHovLag = hoveredTarget?.type === 'lagna';
-        const bw = 50 * clamp(pLb.scale, 0.82, 1.15);
+        const uiFontL = getLangMeta().cssFont ? `Inter, ${getLangMeta().cssFont}, sans-serif` : 'Inter, sans-serif';
+        const lagLbl = t('term.lagna').toUpperCase();
+        ctx.font = `800 ${Math.max(8, 8.6 * pLb.scale).toFixed(1)}px ${uiFontL}`;
+        const bw = Math.max(50 * clamp(pLb.scale, 0.82, 1.15), ctx.measureText(lagLbl).width + 14);
         const bh = 19 * clamp(pLb.scale, 0.82, 1.15);
         hitTargets.push({type: 'lagna', id: 0, x: pLb.x, y: pLb.y, r: Math.max(22, bw * 0.55), depth: pLb.depth - 20});
         ctx.fillStyle = isHovLag ? '#f59e0b' : isDark ? '#ea580c' : '#c83e1d';
         ctx.beginPath();
         ctx.roundRect(pLb.x - bw / 2, pLb.y - bh / 2, bw, bh, 9);
         ctx.fill();
-        ctx.font = `800 ${Math.max(8, 8.6 * pLb.scale).toFixed(1)}px Inter, sans-serif`;
         ctx.fillStyle = '#fff';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('LAGNA', pLb.x, pLb.y + 0.5);
+        ctx.fillText(lagLbl, pLb.x, pLb.y + 0.5);
       }
     }
 
@@ -923,11 +939,12 @@ export function createOrrery3D(canvas, {onSelectGraha, onHoverInfo}) {
             ctx.lineWidth = isSel || isHov ? 2.4 : 1.5;
             ctx.strokeStyle = isDark ? mixWhite(g.color, 0.28) : g.color;
             ctx.stroke();
-            ctx.font = `800 ${Math.max(7, 7.5 * p.scale).toFixed(1)}px Inter, sans-serif`;
+            const uiFontN = getLangMeta().cssFont ? `Inter, ${getLangMeta().cssFont}, sans-serif` : 'Inter, sans-serif';
+            ctx.font = `800 ${Math.max(7, 7.5 * p.scale).toFixed(1)}px ${uiFontN}`;
             ctx.fillStyle = isDark ? mixWhite(g.color, 0.38) : g.color;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(g.code, p.x, p.y + 0.5);
+            ctx.fillText(grahaShort(g.i), p.x, p.y + 0.5);
             ctx.restore();
           },
         });
@@ -1027,14 +1044,16 @@ export function createOrrery3D(canvas, {onSelectGraha, onHoverInfo}) {
             }
           }
 
-          ctx.font = `800 ${Math.max(8, rad * 0.76).toFixed(1)}px Inter, sans-serif`;
+          const uiFontT = getLangMeta().cssFont ? `Inter, ${getLangMeta().cssFont}, sans-serif` : 'Inter, sans-serif';
+          ctx.font = `800 ${Math.max(8, rad * 0.72).toFixed(1)}px ${uiFontT}`;
           ctx.fillStyle = '#ffffff';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(g.code + (g.retro && g.i < 7 ? '*' : ''), p.x, p.y + 0.5);
+          ctx.fillText(grahaShort(g.i) + (g.retro && g.i < 7 ? '*' : ''), p.x, p.y + 0.5);
 
-          const pillText = isSel ? `${g.sanskrit} ${Math.floor(g.degInRashi)}°` : g.sanskrit;
-          ctx.font = `${isSel ? '800' : '700'} ${Math.max(9.2, (isSel ? 10.8 : 9.6) * p.scale).toFixed(1)}px Inter, sans-serif`;
+          const gLbl = grahaName(g.i);
+          const pillText = isSel ? `${gLbl} ${Math.floor(g.degInRashi)}°` : gLbl;
+          ctx.font = `${isSel ? '800' : '700'} ${Math.max(9.0, (isSel ? 10.6 : 9.4) * p.scale).toFixed(1)}px ${uiFontT}`;
           const tw = ctx.measureText(pillText).width + 12;
           const th = 16 * clamp(p.scale, 0.82, 1.12);
           const py = p.y - rad - th * 0.72 - 3;
@@ -1071,23 +1090,24 @@ export function createOrrery3D(canvas, {onSelectGraha, onHoverInfo}) {
       ctx.strokeStyle = isDark ? 'rgba(251, 191, 36, 0.42)' : 'rgba(196, 188, 170, 0.9)';
       ctx.stroke();
 
+      const uiFontC = getLangMeta().cssFont ? `Inter, ${getLangMeta().cssFont}, sans-serif` : 'Inter, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = `800 ${Math.max(10, 12.2 * cTop.scale).toFixed(1)}px Inter, sans-serif`;
+      ctx.font = `800 ${Math.max(9.5, 11.6 * cTop.scale).toFixed(1)}px ${uiFontC}`;
       ctx.fillStyle = isDark ? '#f8fafc' : '#16181d';
-      ctx.fillText(trackedG.sanskrit.toUpperCase(), cTop.x, cTop.y - 16 * cTop.scale);
+      ctx.fillText(grahaName(trackedG.i).toUpperCase(), cTop.x, cTop.y - 16 * cTop.scale);
 
-      ctx.font = `700 ${Math.max(8.5, 9.6 * cTop.scale).toFixed(1)}px "JetBrains Mono", monospace`;
+      ctx.font = `700 ${Math.max(8.2, 9.2 * cTop.scale).toFixed(1)}px ${uiFontC}`;
       ctx.fillStyle = isDark ? '#fb923c' : '#c83e1d';
-      ctx.fillText(`${trackedG.rashiName} ${trackedG.degFormatted}`, cTop.x, cTop.y - 1 * cTop.scale);
+      ctx.fillText(`${rashiName(trackedG.rashi)} ${trackedG.degFormatted}`, cTop.x, cTop.y - 1 * cTop.scale);
 
-      ctx.font = `700 ${Math.max(7.5, 8.4 * cTop.scale).toFixed(1)}px Inter, sans-serif`;
+      ctx.font = `700 ${Math.max(7.2, 8.0 * cTop.scale).toFixed(1)}px ${uiFontC}`;
       ctx.fillStyle = isDark ? '#94a3b8' : '#5a606c';
-      ctx.fillText(`H${trackedG.house} · ${BHAVA_DOMAINS[trackedG.house - 1].short.split(' ')[0]}`, cTop.x, cTop.y + 13 * cTop.scale);
+      ctx.fillText(`H${trackedG.house} · ${bhavaShort(trackedG.house).split(' ')[0]}`, cTop.x, cTop.y + 13 * cTop.scale);
 
-      ctx.font = `700 ${Math.max(7.5, 8.1 * cTop.scale).toFixed(1)}px "JetBrains Mono", monospace`;
+      ctx.font = `700 ${Math.max(7.2, 7.9 * cTop.scale).toFixed(1)}px ${uiFontC}`;
       ctx.fillStyle = isDark ? '#22d3ee' : '#0284c7';
-      ctx.fillText(activeDasha.shortCode, cTop.x, cTop.y + 27 * cTop.scale);
+      ctx.fillText(`${grahaShort(activeDasha.maha.lord)} · ${grahaShort(activeDasha.antar.subLord)} · ${grahaShort(activeDasha.pratyantarLord)}`, cTop.x, cTop.y + 27 * cTop.scale);
       ctx.restore();
     }
 
