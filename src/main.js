@@ -1,7 +1,8 @@
-// Kala-Chakra Jyotisha Observatory — Responsive Dual-Mode Application Controller
-// - Browser-cached birth profile, milestones, settings & daily pulse dismissal (localStorage)
+// Kala-Chakra Jyotisha Observatory — Multi-Profile Responsive Dual-Mode Controller
+// - Clean first-visit onboarding (NO preloaded sample user)
+// - Unlimited browser-cached profiles with hover-scroll topbar Profile Roller
 // - Device-default Light/Dark theme synced across every surface, drawer, modal & SVG chart
-// - Laptop & iPad (>= 768px): Gamified 3D Observatory Cockpit with 360° Orrery & Segmented Seeker
+// - Laptop & iPad (>= 768px): Gamified 3D Observatory Cockpit + Rust WASM Spouse Discovery
 // - Mobile phones (< 768px): Streamlined touch-first layout with Segmented Seeker & bottom tabs
 
 import {
@@ -9,16 +10,18 @@ import {
   clamp,
   DEFAULT_SETTINGS,
   parseBirthToJD,
-  PRESETS,
   SIDEREAL_YEAR,
   stateAtAge,
   toJulianDay,
 } from './engine/ephemeris.js';
+import {loadStore, makeProfileId, removeProfile, saveStore, upsertProfile} from './engine/profile-store.js';
 import {createBirthModal} from './ui/birth-modal.js';
 import {createChronoOdometer} from './ui/chrono-odometer.js';
 import {createCockpit} from './ui/cockpit.js';
 import {computeDailyVerdict, createDailyModal} from './ui/daily-modal.js';
 import {createHelpModal} from './ui/help-modal.js';
+import {createOnboardingView} from './ui/onboarding.js';
+import {createProfileRoller} from './ui/profile-roller.js';
 import {applyThemePreference, cycleThemePreference, getThemePreference, onThemeChange, themeLabel} from './ui/theme.js';
 import {createTimelineSeeker} from './ui/timeline-seeker.js';
 import {renderCalendarView} from './ui/view-calendar.js';
@@ -27,7 +30,6 @@ import {renderObservatoryView} from './ui/view-observatory.js';
 import {renderSpouseView} from './ui/view-spouse.js';
 import {renderTimelineView} from './ui/view-timeline.js';
 
-const STORAGE_KEY = 'kalachakra_v2_state';
 const DAILY_SEEN_KEY = 'kalachakra_daily_seen_date';
 
 const PLAY_SPEEDS = [
@@ -56,48 +58,31 @@ const NAV_TABS = [
   {id: 'spouse', icon: ICONS.spouse, label: 'Partner', secondary: true},
 ];
 
-function loadSaved() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveState(payload) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-  } catch {
-    // Ignore private browsing quota errors
-  }
-}
-
 function todayKey() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function bootApp() {
-  // Respect Device/System theme by default (or stored user override)
   applyThemePreference(getThemePreference());
 
-  const saved = loadSaved();
-  let birth = saved.birth || {...PRESETS[0]};
-  let isCustomProfile = Boolean(saved.isCustomProfile || saved.birth);
-  let spouseBirth = saved.spouseBirth || null;
-  let settings = {
-    ...DEFAULT_SETTINGS,
-    ...(saved.settings || {}),
-    weights: {...DEFAULT_SETTINGS.weights, ...(saved.settings?.weights || {})},
-  };
-  let customEvents = Array.isArray(saved.customEvents) ? saved.customEvents : [];
+  const store = loadStore();
+  let profiles = store.profiles;
+  let activeProfileId = store.activeProfileId;
+  let settings = store.settings;
+  let preferredDesktopLayout = store.preferredDesktopLayout || 'cockpit';
+  let seekerFreq = store.seekerFreq || 'life';
+  let activeTab = store.activeTab || 'observatory';
 
-  function rebuildProfile() {
-    const base = buildNatalProfile(birth, [], settings);
+  const getActiveRecord = () => profiles.find((p) => p.id === activeProfileId) || profiles[0] || null;
+
+  function buildFullProfile(rec) {
+    if (!rec) return null;
+    const base = buildNatalProfile(rec, [], settings);
+    const customEvents = rec.customEvents || [];
     const mappedCustom = customEvents.map((ce) => {
       const dateStr = ce.date || ce.dateStr || '2024-01-01';
-      const jd = parseBirthToJD(dateStr, '12:00', birth.tz || 5.5);
+      const jd = parseBirthToJD(dateStr, '12:00', rec.tz || 5.5);
       const evAge = clamp((jd - base.birth.jd) / SIDEREAL_YEAR, 0, 100);
       const st = stateAtAge(base, evAge);
       return {
@@ -127,27 +112,48 @@ function bootApp() {
     return base;
   }
 
-  let profile = rebuildProfile();
-  let spouseProfile = spouseBirth ? buildNatalProfile(spouseBirth, [], settings) : null;
+  let profile = null;
+  let spouseProfile = null; // Either active profile's saved real partner OR a simulated hypothetical match
+  let simulatedSpouseBirth = null;
+  let spouseTab = 'finder'; // 'finder' (WASM Linear Regression) | 'analysis' (Full 36-pt & Joint Timeline)
+  let age = 25;
+  let cachedTodayAstro = null;
 
-  const computeTodayAge = () => {
+  const computeTodayAgeFor = (prof) => {
+    if (!prof) return 25;
     const now = new Date();
-    const todayJD = toJulianDay(now.getFullYear(), now.getMonth() + 1, now.getDate(), 12 - (birth.tz || 5.5));
-    return clamp((todayJD - profile.birth.jd) / SIDEREAL_YEAR, 0, 100);
+    const todayJD = toJulianDay(now.getFullYear(), now.getMonth() + 1, now.getDate(), 12 - (prof.birth.tz || 5.5));
+    return clamp((todayJD - prof.birth.jd) / SIDEREAL_YEAR, 0, 100);
   };
-  let age = computeTodayAge();
-  let cachedTodayAstro = stateAtAge(profile, computeTodayAge());
+
+  function hydrateActiveProfile(resetToToday = false) {
+    const rec = getActiveRecord();
+    if (!rec) {
+      profile = null;
+      spouseProfile = null;
+      simulatedSpouseBirth = null;
+      cachedTodayAstro = null;
+      return;
+    }
+    activeProfileId = rec.id;
+    profile = buildFullProfile(rec);
+    const activeSpouse = simulatedSpouseBirth || rec.spouseBirth;
+    spouseProfile = activeSpouse ? buildNatalProfile(activeSpouse, [], settings) : null;
+    const tAge = computeTodayAgeFor(profile);
+    if (resetToToday) age = tAge;
+    cachedTodayAstro = stateAtAge(profile, tAge);
+  }
+
+  hydrateActiveProfile(true);
+  if (spouseProfile && !simulatedSpouseBirth) {
+    spouseTab = 'analysis';
+  }
 
   const mqLarge = window.matchMedia('(min-width: 768px)');
-  let preferredDesktopLayout = saved.preferredDesktopLayout || 'cockpit';
-  let seekerFreq = saved.seekerFreq || 'life';
-
-  let activeTab = saved.activeTab || 'observatory';
   let tracked = 4; // Guru
   let chartMode = 'north';
   let spouseChartMode = 'north';
   let timelineScale = 'life';
-  // Default to 3 maximally separated high-contrast hues (Gold Career, Rose Love, Cyan Peace)
   let activeDims = {artha: true, dharma: false, kama: true, moksha: true, vitality: false};
   let evCategory = 'ALL';
   let evSearch = '';
@@ -168,10 +174,33 @@ function bootApp() {
   let lastTs = 0;
   let warpAnim = null;
 
-  const isCockpitActive = () => mqLarge.matches && preferredDesktopLayout === 'cockpit';
+  const isCockpitActive = () => Boolean(profile) && mqLarge.matches && preferredDesktopLayout === 'cockpit';
 
   const root = document.getElementById('app');
   root.innerHTML = '';
+
+  // 0. Clean First-Visit Onboarding View (No Sample Users)
+  const onboarding = createOnboardingView({
+    root,
+    brandSvg: BRAND_WHEEL_SVG,
+    onCreateProfile(payload) {
+      const id = makeProfileId(payload.name);
+      const res = upsertProfile(profiles, {...payload, id});
+      profiles = res.profiles;
+      activeProfileId = res.saved.id;
+      simulatedSpouseBirth = null;
+      spouseTab = 'finder';
+      hydrateActiveProfile(true);
+      persist();
+      renderAll();
+    },
+    onCycleTheme() {
+      actions.cycleTheme();
+    },
+    onOpenHelp() {
+      actions.openHelpModal();
+    },
+  });
 
   // 1. Mobile & Reader Shell
   const readerEl = document.createElement('div');
@@ -187,9 +216,9 @@ function bootApp() {
           </div>
         </div>
         <div class="topbar-actions">
+          <div id="readerProfileHost" class="reader-profile-host"></div>
           <button type="button" id="btnDailyOpen" class="btn btn-sm daily-pill-btn">Today</button>
           <button type="button" id="btnEnterCockpit" class="btn btn-sm btn-cockpit-switch">3D Cockpit</button>
-          <button type="button" id="btnBirthEdit" class="btn btn-primary btn-sm">Birth &amp; Map</button>
           <button type="button" id="btnThemeReader" class="btn btn-sm" title="Switch Theme: Auto (Device) / Dark / Light">Auto</button>
           <button type="button" id="btnHelpOpen" class="btn btn-sm" title="Glossary &amp; Terms (Key ?)">? Guide</button>
         </div>
@@ -209,7 +238,7 @@ function bootApp() {
 
         <div class="reader-tr-bar">
           <div class="time-readout">
-            <span id="trAge" class="time-age" title="Hover and scroll to nudge age">36.5y</span>
+            <span id="trAge" class="time-age" title="Hover and scroll to nudge age">25.0y</span>
             <div id="readerOdoHost" class="reader-odo-host"></div>
           </div>
           <div class="time-controls">
@@ -240,15 +269,13 @@ function bootApp() {
   const trAge = $('#trAge');
 
   function persist() {
-    saveState({
-      birth,
-      isCustomProfile,
-      spouseBirth,
+    saveStore({
+      profiles,
+      activeProfileId,
       settings,
-      customEvents,
-      activeTab,
       preferredDesktopLayout,
       seekerFreq,
+      activeTab,
     });
   }
 
@@ -268,10 +295,15 @@ function bootApp() {
   }
 
   function buildAppState() {
+    const rec = getActiveRecord();
     const astro = stateAtAge(profile, age);
     return {
       profile,
+      profiles,
+      activeProfileId,
       spouseProfile,
+      isSimulatedSpouse: Boolean(simulatedSpouseBirth),
+      spouseTab,
       astro,
       age,
       tracked,
@@ -283,10 +315,16 @@ function bootApp() {
       evSearch,
       selectedMahaIdx,
       wheelOpts,
-      customEvents,
+      customEvents: rec?.customEvents || [],
       allEvents: profile.events,
     };
   }
+
+  const readerProfileRoller = createProfileRoller($('#readerProfileHost'), {
+    compact: true,
+    onSwitchProfile: (id) => actions.switchProfile(id),
+    onOpenManager: () => actions.openBirthModal(),
+  });
 
   const readerSeeker = createTimelineSeeker($('#readerSeekerHost'), {
     onSeek: (targetAge) => actions.setAgeDirect(targetAge),
@@ -300,10 +338,10 @@ function bootApp() {
   });
 
   function renderReaderChrome(appState) {
+    readerProfileRoller.update(profiles, activeProfileId);
     const moonN = profile.natal.grahas[1];
     $('#topProfileSub').innerHTML = `
-      <b>${profile.birth.name}</b>
-      <span>· ${profile.natal.lagna.rashiName} Lagna · ${moonN.rashiName} Rashi · ${moonN.nakshatraName} P${moonN.pada}</span>
+      <span>${profile.natal.lagna.rashiName} Lagna · ${moonN.rashiName} Rashi · ${moonN.nakshatraName} P${moonN.pada}</span>
       <span>· ${profile.birth.placeName}</span>
     `;
     const verdict = computeDailyVerdict(cachedTodayAstro);
@@ -328,6 +366,17 @@ function bootApp() {
   }
 
   function renderAll() {
+    if (!profile) {
+      stopPlayback();
+      cancelWarp();
+      document.body.classList.remove('cockpit-locked');
+      cockpit.el.hidden = true;
+      readerEl.hidden = true;
+      onboarding.show();
+      return;
+    }
+
+    onboarding.hide();
     const cockpitOn = isCockpitActive();
     cockpit.el.hidden = !cockpitOn;
     readerEl.hidden = cockpitOn;
@@ -350,6 +399,7 @@ function bootApp() {
   }
 
   function warpToAge(target) {
+    if (!profile) return;
     stopPlayback();
     cancelWarp();
     const dest = clamp(target, 0, 100);
@@ -408,21 +458,23 @@ function bootApp() {
       renderAll();
     },
     setDate(y, m, d) {
+      if (!profile) return;
       stopPlayback();
       cancelWarp();
-      const jd = toJulianDay(y, m, d, 12 - (birth.tz || 5.5));
+      const jd = toJulianDay(y, m, d, 12 - (profile.birth.tz || 5.5));
       const target = clamp((jd - profile.birth.jd) / SIDEREAL_YEAR, 0, 100);
       warpToAge(target);
     },
     setDateDirect(y, m, d) {
+      if (!profile) return;
       stopPlayback();
       cancelWarp();
-      const jd = toJulianDay(y, m, d, 12 - (birth.tz || 5.5));
+      const jd = toJulianDay(y, m, d, 12 - (profile.birth.tz || 5.5));
       age = clamp((jd - profile.birth.jd) / SIDEREAL_YEAR, 0, 100);
       renderAll();
     },
     jumpToday(animate = false) {
-      const target = computeTodayAge();
+      const target = computeTodayAgeFor(profile);
       if (animate) warpToAge(target);
       else actions.setAgeDirect(target);
     },
@@ -453,6 +505,10 @@ function bootApp() {
       spouseChartMode = m;
       renderAll();
     },
+    setSpouseTab(t) {
+      spouseTab = t;
+      renderAll();
+    },
     toggleWheelOpt(key) {
       wheelOpts = {...wheelOpts, [key]: !wheelOpts[key]};
       renderAll();
@@ -476,17 +532,32 @@ function bootApp() {
       selectedMahaIdx = idx;
       renderAll();
     },
+    switchProfile(id) {
+      if (!profiles.some((p) => p.id === id) || id === activeProfileId) return;
+      stopPlayback();
+      cancelWarp();
+      activeProfileId = id;
+      simulatedSpouseBirth = null;
+      selectedMahaIdx = null;
+      hydrateActiveProfile(true);
+      spouseTab = spouseProfile ? 'analysis' : 'finder';
+      cockpit.resetTrails();
+      persist();
+      renderAll();
+    },
     addCustomEvent(ev) {
-      customEvents = [...customEvents, ev];
-      profile = rebuildProfile();
-      cachedTodayAstro = stateAtAge(profile, computeTodayAge());
+      const rec = getActiveRecord();
+      if (!rec) return;
+      rec.customEvents = [...(rec.customEvents || []), ev];
+      hydrateActiveProfile(false);
       persist();
       renderAll();
     },
     deleteCustomEvent(id) {
-      customEvents = customEvents.filter((c) => c.id !== id);
-      profile = rebuildProfile();
-      cachedTodayAstro = stateAtAge(profile, computeTodayAge());
+      const rec = getActiveRecord();
+      if (!rec) return;
+      rec.customEvents = (rec.customEvents || []).filter((c) => c.id !== id);
+      hydrateActiveProfile(false);
       persist();
       renderAll();
     },
@@ -496,58 +567,70 @@ function bootApp() {
         ...patch,
         weights: patch.weights ? {...settings.weights, ...patch.weights} : settings.weights,
       };
-      profile = rebuildProfile();
-      cachedTodayAstro = stateAtAge(profile, computeTodayAge());
-      if (spouseBirth) spouseProfile = buildNatalProfile(spouseBirth, [], settings);
+      hydrateActiveProfile(false);
       persist();
       renderAll();
     },
     resetSettings() {
       settings = {...DEFAULT_SETTINGS, weights: {...DEFAULT_SETTINGS.weights}};
-      profile = rebuildProfile();
-      cachedTodayAstro = stateAtAge(profile, computeTodayAge());
-      if (spouseBirth) spouseProfile = buildNatalProfile(spouseBirth, [], settings);
+      hydrateActiveProfile(false);
       persist();
       renderAll();
     },
-    openBirthModal() {
+    openBirthModal(startNew = false) {
       stopPlayback();
       cancelWarp();
-      birthModal.open('primary', birth);
+      birthModal.open('primary', getActiveRecord(), profiles, startNew);
     },
     openSpouseModal() {
       stopPlayback();
       cancelWarp();
-      birthModal.open('spouse', spouseBirth || PRESETS[1]);
+      const rec = getActiveRecord();
+      birthModal.open('spouse', simulatedSpouseBirth || rec?.spouseBirth || null, profiles, false);
     },
     openHelpModal() {
       helpModal.open();
     },
     openDailyModal() {
+      if (!profile) return;
       stopPlayback();
       cancelWarp();
-      dailyModal.open({profile, todayAstro: cachedTodayAstro, spouseProfile, isCustomProfile});
+      dailyModal.open({profile, todayAstro: cachedTodayAstro, spouseProfile, isCustomProfile: true});
     },
     openAIDeepDive(focusEvent) {
+      if (!profile) return;
       stopPlayback();
       cancelWarp();
       const targetAstro = focusEvent ? stateAtAge(profile, focusEvent.age) : cachedTodayAstro;
-      dailyModal.open({profile, todayAstro: targetAstro, spouseProfile, isCustomProfile, focusEvent});
+      dailyModal.open({profile, todayAstro: targetAstro, spouseProfile, isCustomProfile: true, focusEvent});
     },
-    loadSampleSpouse() {
-      spouseBirth = {...PRESETS[1]};
-      spouseProfile = buildNatalProfile(spouseBirth, [], settings);
+    simulateHypotheticalSpouse(birthPayload) {
+      simulatedSpouseBirth = birthPayload;
+      spouseProfile = buildNatalProfile(birthPayload, [], settings);
+      spouseTab = 'analysis';
+      renderAll();
+    },
+    saveSimulatedSpouse() {
+      const rec = getActiveRecord();
+      if (!rec || !simulatedSpouseBirth) return;
+      rec.spouseBirth = {...simulatedSpouseBirth, isHypothetical: false};
+      simulatedSpouseBirth = null;
+      spouseProfile = buildNatalProfile(rec.spouseBirth, [], settings);
       persist();
       renderAll();
     },
     clearSpouse() {
-      spouseBirth = null;
+      const rec = getActiveRecord();
+      if (rec) rec.spouseBirth = null;
+      simulatedSpouseBirth = null;
       spouseProfile = null;
+      spouseTab = 'finder';
       persist();
       renderAll();
     },
     cycleTheme() {
       cycleThemePreference();
+      onboarding.refreshTheme();
       renderAll();
     },
     setLayoutMode(mode) {
@@ -569,21 +652,39 @@ function bootApp() {
 
   // 3. Modals
   const birthModal = createBirthModal({
-    onSave(role, payload) {
+    onSave(role, payload, isNewProfile) {
       if (role === 'spouse') {
-        spouseBirth = payload;
-        spouseProfile = buildNatalProfile(spouseBirth, [], settings);
+        const rec = getActiveRecord();
+        if (rec) rec.spouseBirth = payload;
+        simulatedSpouseBirth = null;
+        spouseProfile = buildNatalProfile(payload, [], settings);
+        spouseTab = 'analysis';
         if (isCockpitActive()) cockpit.setDrawer('spouse');
         else activeTab = 'spouse';
       } else {
-        birth = payload;
-        isCustomProfile = true;
-        profile = rebuildProfile();
-        age = computeTodayAge();
-        cachedTodayAstro = stateAtAge(profile, age);
+        const targetId = isNewProfile ? makeProfileId(payload.name) : (payload.id || activeProfileId || makeProfileId(payload.name));
+        const res = upsertProfile(profiles, {...payload, id: targetId});
+        profiles = res.profiles;
+        activeProfileId = res.saved.id;
+        simulatedSpouseBirth = null;
         selectedMahaIdx = null;
+        hydrateActiveProfile(true);
+        spouseTab = spouseProfile ? 'analysis' : 'finder';
         cockpit.resetTrails();
       }
+      persist();
+      renderAll();
+    },
+    onSwitchProfile(id) {
+      actions.switchProfile(id);
+    },
+    onDeleteProfile(id) {
+      profiles = removeProfile(profiles, id);
+      if (activeProfileId === id) {
+        activeProfileId = profiles[0]?.id || null;
+      }
+      simulatedSpouseBirth = null;
+      hydrateActiveProfile(true);
       persist();
       renderAll();
     },
@@ -631,7 +732,6 @@ function bootApp() {
   });
 
   $('#btnEnterCockpit').addEventListener('click', () => actions.setLayoutMode('cockpit'));
-  $('#btnBirthEdit').addEventListener('click', () => actions.openBirthModal());
   $('#btnDailyOpen').addEventListener('click', () => actions.openDailyModal());
   $('#btnThemeReader').addEventListener('click', () => actions.cycleTheme());
   $('#btnHelpOpen').addEventListener('click', () => actions.openHelpModal());
@@ -658,9 +758,13 @@ function bootApp() {
   $('#trToday').addEventListener('click', () => actions.jumpToday(false));
 
   mqLarge.addEventListener('change', () => renderAll());
-  onThemeChange(() => renderAll());
+  onThemeChange(() => {
+    onboarding.refreshTheme();
+    renderAll();
+  });
 
   addEventListener('keydown', (e) => {
+    if (!profile) return;
     if (birthModal.dialog.open || helpModal.dialog.open || dailyModal.dialog.open) return;
     if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
     if (e.key === 'Escape' && isCockpitActive() && cockpit.getOpenDrawer()) {
@@ -686,15 +790,17 @@ function bootApp() {
 
   renderAll();
 
-  // Auto-open Daily Pulse briefing once per calendar day on visit
-  let lastSeen = '';
-  try { lastSeen = localStorage.getItem(DAILY_SEEN_KEY) || ''; } catch {}
-  if (lastSeen !== todayKey()) {
-    setTimeout(() => {
-      if (!birthModal.dialog.open && !helpModal.dialog.open && !dailyModal.dialog.open) {
-        actions.openDailyModal();
-      }
-    }, 260);
+  // Auto-open Daily Pulse briefing once per calendar day ONLY for returning users with a saved profile
+  if (profile) {
+    let lastSeen = '';
+    try { lastSeen = localStorage.getItem(DAILY_SEEN_KEY) || ''; } catch {}
+    if (lastSeen !== todayKey()) {
+      setTimeout(() => {
+        if (profile && !birthModal.dialog.open && !helpModal.dialog.open && !dailyModal.dialog.open) {
+          actions.openDailyModal();
+        }
+      }, 280);
+    }
   }
 
   window.JYOTISH_APP = {
@@ -702,13 +808,15 @@ function bootApp() {
     cockpit,
     get state() {
       return {
-        birth,
-        isCustomProfile,
-        spouseBirth,
+        profiles,
+        activeProfileId,
+        hasProfile: Boolean(profile),
         age,
         activeTab,
         profile,
         spouseProfile,
+        isSimulatedSpouse: Boolean(simulatedSpouseBirth),
+        spouseTab,
         settings,
         cockpitActive: isCockpitActive(),
         themePreference: getThemePreference(),

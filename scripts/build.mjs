@@ -76,7 +76,7 @@ const cssResult = await esbuild.transform(fontFaceCss + '\n' + rawStyles, {
 });
 fs.writeFileSync(path.join(distDir, 'app.css'), cssResult.code);
 
-// Bundle & minify JavaScript
+// Bundle & minify JavaScript (main app + off-main-thread Rust WASM search worker)
 await esbuild.build({
   entryPoints: [path.join(rootDir, 'src/main.js')],
   bundle: true,
@@ -86,6 +86,22 @@ await esbuild.build({
   outfile: path.join(distDir, 'app.js'),
   legalComments: 'none',
 });
+
+await esbuild.build({
+  entryPoints: [path.join(rootDir, 'src/engine/spouse-worker.js')],
+  bundle: true,
+  minify: true,
+  format: 'iife',
+  target: ['es2020', 'safari15', 'chrome90', 'firefox90'],
+  outfile: path.join(distDir, 'spouse-worker.js'),
+  legalComments: 'none',
+});
+
+// Copy compiled Rust -> WebAssembly synastry & OLS linear regression binary
+const wasmSrc = path.join(rootDir, 'src/wasm/synastry_search.wasm');
+if (fs.existsSync(wasmSrc)) {
+  fs.copyFileSync(wasmSrc, path.join(assetsDir, 'synastry_search.wasm'));
+}
 
 // Emit SVG favicon (Kala-Chakra Dharma Wheel emblem)
 const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">

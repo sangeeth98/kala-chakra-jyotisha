@@ -8,6 +8,7 @@ import {createChronoOdometer} from './chrono-odometer.js';
 import {computeDailyVerdict} from './daily-modal.js';
 import {renderKundali} from './kundali.js';
 import {createOrrery3D} from './orrery-3d.js';
+import {createProfileRoller} from './profile-roller.js';
 import {getDimPalette, isDarkTheme, themeLabel} from './theme.js';
 import {createTimelineSeeker} from './timeline-seeker.js';
 import {renderCalendarView} from './view-calendar.js';
@@ -65,7 +66,7 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
           <div class="ck-title">Kala-Chakra</div>
           <div id="ckSub" class="ck-sub"></div>
         </div>
-        <button type="button" id="ckBirthBtn" class="ck-pill ck-pill-accent">Birth &amp; Map</button>
+        <div id="ckProfileHost" class="ck-profile-host"></div>
         <button type="button" id="ckDailyBtn" class="ck-pill ck-daily-pill" title="Today's Tarabala, Chandrashtama &amp; Ask AI">Today</button>
       </div>
 
@@ -264,6 +265,11 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     onJumpDate: (y, m, d) => actions.setDateDirect(y, m, d),
   });
 
+  const profileRoller = createProfileRoller($('#ckProfileHost'), {
+    onSwitchProfile: (id) => actions.switchProfile(id),
+    onOpenManager: () => actions.openBirthModal(),
+  });
+
   function findClosestEventIdx(events, age) {
     let best = 0;
     let bestD = Infinity;
@@ -286,7 +292,7 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     $('#ckDrawerSub').textContent = meta.sub;
 
     const darkKey = isDarkTheme() ? 'dark' : 'light';
-    const renderKey = `${openDrawer}|${darkKey}|${appState.profile.birth.jd}|${appState.age.toFixed(3)}|${appState.tracked}|${appState.chartMode}|${appState.spouseChartMode}|${appState.timelineScale}|${appState.evCategory}|${appState.selectedMahaIdx}|${appState.spouseProfile?.birth.jd || ''}|${JSON.stringify(appState.activeDims)}|${JSON.stringify(appState.profile.settings)}|${appState.customEvents.length}`;
+    const renderKey = `${openDrawer}|${darkKey}|${appState.profile.birth.jd}|${appState.age.toFixed(3)}|${appState.tracked}|${appState.chartMode}|${appState.spouseChartMode}|${appState.spouseTab}|${appState.timelineScale}|${appState.evCategory}|${appState.selectedMahaIdx}|${appState.spouseProfile?.birth.jd || ''}|${appState.spouseProfile?.birth.name || ''}|${JSON.stringify(appState.activeDims)}|${JSON.stringify(appState.profile.settings)}|${appState.customEvents.length}`;
     if (!force && renderKey === lastDrawerRenderKey) return;
     lastDrawerRenderKey = renderKey;
 
@@ -302,6 +308,7 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
 
   function setDrawer(name) {
     openDrawer = name === 'stage' || !name ? null : name;
+    profileRoller.close();
     if (openDrawer) {
       tipEl.hidden = true;
       lastTipKey = '';
@@ -319,8 +326,10 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     lastState = appState;
     const dark = isDarkTheme();
     const dimCols = getDimPalette(dark);
-    const {profile, astro, age, tracked, chartMode, allEvents} = appState;
+    const {profile, profiles, activeProfileId, astro, age, tracked, chartMode, allEvents} = appState;
     const {natal, transit, activeDasha, lifeScores, tarabala, chandrashtama} = astro;
+
+    profileRoller.update(profiles, activeProfileId);
 
     wrap.classList.toggle('zen', zenMode);
     $('#ckThemeBtn').textContent = themeLabel();
@@ -336,9 +345,9 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     // Update 3D Orrery with consistent Dark/Light flag
     orrery.setState(astro, tracked, wheelOpts, dark);
 
-    // Top identity subtitle (Lagna, Rashi & Janma Nakshatra)
+    // Top identity subtitle (Lagna, Rashi & Janma Nakshatra — profile name lives in the hover-scroll roller)
     const moonN = natal.grahas[1];
-    $('#ckSub').textContent = `${profile.birth.name} · ${natal.lagna.rashiName} Lagna · ${moonN.rashiName} Rashi · ${moonN.nakshatraName} P${moonN.pada}`;
+    $('#ckSub').textContent = `${natal.lagna.rashiName} Lagna · ${moonN.rashiName} Rashi · ${moonN.nakshatraName} P${moonN.pada}`;
 
     // Left HUD Card 1: Life-Force Gauges (using high-contrast theme-aligned palette!)
     $('#ckCompScore').textContent = `${lifeScores.composite}`;
@@ -479,7 +488,6 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     }
   });
 
-  $('#ckBirthBtn').addEventListener('click', () => actions.openBirthModal());
   $('#ckDailyBtn').addEventListener('click', () => actions.openDailyModal());
   $('#ckHelpBtn').addEventListener('click', () => actions.openHelpModal());
   $('#ckThemeBtn').addEventListener('click', () => actions.cycleTheme());

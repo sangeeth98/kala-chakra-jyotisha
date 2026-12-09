@@ -171,7 +171,119 @@ export const GAZETTEER = [
   {id: 'melbourne', name: 'Melbourne, Australia', region: 'Australia', lat: -37.8136, lon: 144.9631, tz: 10.0},
   {id: 'auckland', name: 'Auckland, New Zealand', region: 'New Zealand', lat: -36.8509, lon: 174.7645, tz: 12.0},
   {id: 'tokyo', name: 'Tokyo, Japan', region: 'Japan', lat: 35.6762, lon: 139.6503, tz: 9.0},
+  {id: 'seoul', name: 'Seoul, South Korea', region: 'South Korea', lat: 37.5665, lon: 126.9780, tz: 9.0},
+  {id: 'bangkok', name: 'Bangkok, Thailand', region: 'Thailand', lat: 13.7563, lon: 100.5018, tz: 7.0},
+  {id: 'jakarta', name: 'Jakarta, Indonesia', region: 'Indonesia', lat: -6.2088, lon: 106.8456, tz: 7.0},
+  {id: 'manila', name: 'Manila, Philippines', region: 'Philippines', lat: 14.5995, lon: 120.9842, tz: 8.0},
+  {id: 'hongkong', name: 'Hong Kong', region: 'Hong Kong', lat: 22.3193, lon: 114.1694, tz: 8.0},
+  {id: 'riyadh', name: 'Riyadh, Saudi Arabia', region: 'Saudi Arabia', lat: 24.7136, lon: 46.6753, tz: 3.0},
+  {id: 'muscat', name: 'Muscat, Oman', region: 'Oman', lat: 23.5880, lon: 58.3829, tz: 4.0},
+  {id: 'amsterdam', name: 'Amsterdam, Netherlands', region: 'Netherlands', lat: 52.3676, lon: 4.9041, tz: 1.0},
+  {id: 'dublin', name: 'Dublin, Ireland', region: 'Ireland', lat: 53.3498, lon: -6.2603, tz: 0.0},
+  {id: 'stockholm', name: 'Stockholm, Sweden', region: 'Sweden', lat: 59.3293, lon: 18.0686, tz: 1.0},
+  {id: 'madrid', name: 'Madrid, Spain', region: 'Spain', lat: 40.4168, lon: -3.7038, tz: 1.0},
+  {id: 'rome', name: 'Rome, Italy', region: 'Italy', lat: 41.9028, lon: 12.4964, tz: 1.0},
+  {id: 'istanbul', name: 'Istanbul, Turkey', region: 'Turkey', lat: 41.0082, lon: 28.9784, tz: 3.0},
+  {id: 'cairo', name: 'Cairo, Egypt', region: 'Egypt', lat: 30.0444, lon: 31.2357, tz: 2.0},
+  {id: 'nairobi', name: 'Nairobi, Kenya', region: 'Kenya', lat: -1.2921, lon: 36.8219, tz: 3.0},
+  {id: 'johannesburg', name: 'Johannesburg, South Africa', region: 'South Africa', lat: -26.2041, lon: 28.0473, tz: 2.0},
+  {id: 'lagos', name: 'Lagos, Nigeria', region: 'Nigeria', lat: 6.5244, lon: 3.3792, tz: 1.0},
+  {id: 'saopaulo', name: 'São Paulo, Brazil', region: 'Brazil', lat: -23.5505, lon: -46.6333, tz: -3.0},
+  {id: 'buenosaires', name: 'Buenos Aires, Argentina', region: 'Argentina', lat: -34.6037, lon: -58.3816, tz: -3.0},
+  {id: 'mexicocity', name: 'Mexico City, Mexico', region: 'Mexico', lat: 19.4326, lon: -99.1332, tz: -6.0},
+  {id: 'losangeles', name: 'Los Angeles, USA', region: 'USA', lat: 34.0522, lon: -118.2437, tz: -8.0},
+  {id: 'boston', name: 'Boston, USA', region: 'USA', lat: 42.3601, lon: -71.0589, tz: -5.0},
+  {id: 'montreal', name: 'Montreal, Canada', region: 'Canada', lat: 45.5017, lon: -73.5673, tz: -5.0},
+  {id: 'brisbane', name: 'Brisbane, Australia', region: 'Australia', lat: -27.4698, lon: 153.0251, tz: 10.0},
 ];
+
+// Derive Indian state label cleanly from "City, State" entries
+export function extractIndianState(place) {
+  if (place.region !== 'India') return '';
+  const parts = place.name.split(',');
+  return parts.length > 1 ? parts[parts.length - 1].trim() : place.name.trim();
+}
+
+// Unique sorted list of countries in GAZETTEER with city counts
+export function getCountries() {
+  const map = new Map();
+  for (const p of GAZETTEER) {
+    map.set(p.region, (map.get(p.region) || 0) + 1);
+  }
+  const priority = ['India', 'USA', 'UK', 'Canada', 'Australia', 'UAE', 'Singapore', 'Germany'];
+  return [...map.entries()]
+    .map(([country, count]) => ({country, count}))
+    .sort((a, b) => {
+      const ia = priority.indexOf(a.country);
+      const ib = priority.indexOf(b.country);
+      if (ia >= 0 && ib >= 0) return ia - ib;
+      if (ia >= 0) return -1;
+      if (ib >= 0) return 1;
+      return a.country.localeCompare(b.country);
+    });
+}
+
+// Unique sorted list of Indian states / UTs with district counts
+export function getIndianStates() {
+  const map = new Map();
+  for (const p of GAZETTEER) {
+    if (p.region !== 'India') continue;
+    const st = extractIndianState(p);
+    map.set(st, (map.get(st) || 0) + 1);
+  }
+  return [...map.entries()]
+    .map(([state, count]) => ({state, count}))
+    .sort((a, b) => b.count - a.count || a.state.localeCompare(b.state));
+}
+
+export function getDistrictsByState(stateName) {
+  return GAZETTEER.filter((p) => p.region === 'India' && extractIndianState(p) === stateName);
+}
+
+// Resolve a user's geographic search filter into representative coordinate nodes for WASM search
+export function resolveSearchLocations({scope = 'world', countries = ['India'], state = 'Tamil Nadu', cityId = 'chennai', customPin = null}) {
+  if (scope === 'pin' && customPin && Number.isFinite(customPin.lat) && Number.isFinite(customPin.lon)) {
+    return [{
+      id: 'custom-pin',
+      name: customPin.name || `Map Pin (${customPin.lat.toFixed(2)}°, ${customPin.lon.toFixed(2)}°)`,
+      region: customPin.region || 'Custom Pin',
+      lat: customPin.lat,
+      lon: customPin.lon,
+      tz: customPin.tz ?? estimateTimezone(customPin.lat, customPin.lon),
+    }];
+  }
+  if (scope === 'city') {
+    const found = GAZETTEER.find((p) => p.id === cityId) || GAZETTEER[0];
+    return [found];
+  }
+  if (scope === 'state') {
+    const list = getDistrictsByState(state);
+    return list.length ? list : [GAZETTEER[0]];
+  }
+  if (scope === 'countries') {
+    const set = new Set(countries && countries.length ? countries : ['India']);
+    const list = GAZETTEER.filter((p) => set.has(p.region));
+    if (!list.length) return [GAZETTEER[0]];
+    // Cap evenly across countries (up to ~28 representative hubs so WASM scans stay ~15-50ms)
+    if (list.length <= 28) return list;
+    const step = list.length / 28;
+    const out = [];
+    for (let i = 0; i < 28; i++) out.push(list[Math.floor(i * step)]);
+    return out;
+  }
+  // Entire World: pick balanced 1-2 hubs per country across all time zones (34 global hubs)
+  const perCountry = new Map();
+  const picked = [];
+  for (const p of GAZETTEER) {
+    const cap = p.region === 'India' ? 6 : p.region === 'USA' ? 4 : p.region === 'Australia' || p.region === 'Canada' || p.region === 'UK' ? 2 : 1;
+    const curr = perCountry.get(p.region) || 0;
+    if (curr < cap) {
+      perCountry.set(p.region, curr + 1);
+      picked.push(p);
+    }
+  }
+  return picked;
+}
 
 // Estimate standard UTC offset from geographic coordinates (with exact Indian Subcontinent zones)
 export function estimateTimezone(lat, lon) {

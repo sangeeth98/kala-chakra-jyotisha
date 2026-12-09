@@ -1737,3 +1737,322 @@ details.astro-details summary { cursor: pointer; font-size: 12.5px; font-weight:
   border-color: var(--accent);
   background: var(--accent-soft);
 }
+
+/* ============================================================================
+   FIRST-VISIT ONBOARDING SCREEN (NO PRELOADED SAMPLE USER)
+   ============================================================================ */
+.onboard-shell {
+  min-block-size: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-page);
+  color: var(--ink);
+}
+.onboard-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(18px, env(safe-area-inset-right, 0px)) 12px max(18px, env(safe-area-inset-left, 0px));
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-bar);
+  backdrop-filter: blur(10px);
+}
+.onboard-main {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 22px max(14px, env(safe-area-inset-right, 0px)) 36px max(14px, env(safe-area-inset-left, 0px));
+}
+.onboard-card {
+  inline-size: min(760px, 100%);
+  padding: 22px 24px;
+}
+.onboard-head { margin-bottom: 16px; }
+.onboard-title { font-size: clamp(1.3rem, 1.05rem + 1vw, 1.75rem); font-weight: 800; }
+.onboard-sub { margin: 6px 0 0; font-size: 13.5px; color: var(--ink-sec); line-height: 1.5; }
+.onboard-loc-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+}
+.field-hint {
+  font-size: 11px;
+  color: var(--ink-mute);
+  line-height: 1.35;
+}
+.field-error {
+  display: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.input:is(:user-invalid, .is-invalid) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.input:is(:user-invalid, .is-invalid) ~ .field-error {
+  display: block;
+}
+.field-error-standalone:not([hidden]) {
+  display: block;
+}
+
+/* ============================================================================
+   HOVER-SCROLL TOPBAR PROFILE SWITCHER ROLLER & PROFILE MANAGER
+   ============================================================================ */
+.ck-topbar, .topbar { overflow: visible; }
+.ck-profile-host, .reader-profile-host {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+}
+.prof-roller { position: relative; display: inline-flex; }
+.prof-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 5px;
+  min-block-size: 32px;
+  border-radius: 9px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.prof-pill:hover, .prof-pill.is-rolling {
+  background: var(--accent-dark);
+  border-color: var(--accent-dark);
+}
+.prof-avatar {
+  inline-size: 22px;
+  block-size: 22px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.prof-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-inline-size: 0;
+}
+.prof-name {
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-inline-size: 132px;
+}
+.prof-roller-compact .prof-name { max-inline-size: 104px; }
+.prof-count {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+.prof-cue {
+  font-size: 11px;
+  font-weight: 800;
+  opacity: 0.9;
+}
+
+/* Vertical Gradient-Faded Profile Tape unfurling smoothly below the Topbar */
+.prof-tape {
+  position: absolute;
+  left: -8px;
+  top: calc(100% + 8px);
+  min-inline-size: 210px;
+  block-size: 204px;
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: var(--ck-glass-strong);
+  backdrop-filter: blur(18px);
+  border-inline: 1px solid var(--border-strong);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.42);
+  pointer-events: none;
+  opacity: 0;
+  transform: scaleY(0.84);
+  transform-origin: center top;
+  transition: opacity 150ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.40) 15%,
+    #000 36%,
+    #000 64%,
+    rgba(0, 0, 0, 0.40) 85%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.40) 15%,
+    #000 36%,
+    #000 64%,
+    rgba(0, 0, 0, 0.40) 85%,
+    transparent 100%
+  );
+}
+.prof-pill.is-rolling .prof-tape {
+  opacity: 1;
+  transform: scaleY(1);
+}
+
+.prof-mgr-bar {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+}
+.prof-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.prof-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  min-block-size: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.prof-chip span { font-size: 10.5px; color: var(--ink-mute); font-family: 'JetBrains Mono', monospace; }
+.prof-chip.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+/* ============================================================================
+   HYPOTHETICAL SPOUSE FINDER (RUST WASM + OLS LINEAR REGRESSION STUDIO)
+   ============================================================================ */
+.spouse-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+.finder-scope-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.finder-scope-note {
+  font-size: 12.5px;
+  color: var(--ink-sec);
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+}
+.finder-chip-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-block-size: 148px;
+  overflow-y: auto;
+  padding: 2px 0;
+}
+.finder-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  min-block-size: 30px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--ink-sec);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.finder-chip span { font-size: 10px; opacity: 0.7; font-family: 'JetBrains Mono', monospace; }
+.finder-chip:hover { border-color: var(--accent); color: var(--ink); }
+.finder-chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.finder-time-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.finder-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+.finder-hero-best { border-inline-start: 4px solid var(--good); }
+.finder-hero-avg { border-inline-start: 4px solid var(--blue); }
+.finder-big-score {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+}
+.finder-reg-grid {
+  display: grid;
+  grid-template-columns: minmax(250px, 0.95fr) minmax(300px, 1.35fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .finder-reg-grid { grid-template-columns: 1fr; }
+}
+.finder-driver-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}

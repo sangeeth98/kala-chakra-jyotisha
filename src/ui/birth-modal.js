@@ -1,6 +1,7 @@
-// Reusable Birth Profile & Partner Profile Editor Modal with District/City Search + Interactive Map Picker
+// Multi-Profile Manager & Birth/Partner Chart Editor Modal
+// Supports unlimited local profiles: switch, edit existing, "+ Add New Profile", delete,
+// or enter a real Partner's birth chart, with district/city search + interactive map picker.
 
-import {PRESETS} from '../engine/ephemeris.js';
 import {estimateTimezone, reverseGeocode, searchLocalPlaces, searchRemotePlaces} from '../engine/places.js';
 import {createMapPicker} from './map-picker.js';
 
@@ -16,7 +17,7 @@ export function wireLightDismiss(dlg) {
   }
 }
 
-export function createBirthModal({onSave}) {
+export function createBirthModal({onSave, onSwitchProfile, onDeleteProfile}) {
   const dlg = document.createElement('dialog');
   dlg.className = 'modal';
   dlg.setAttribute('closedby', 'any');
@@ -24,39 +25,42 @@ export function createBirthModal({onSave}) {
   dlg.innerHTML = `
     <div class="modal-head">
       <div>
-        <h2 id="bmTitle" style="font-size:17px;font-weight:800">Birth Chart Details &amp; Location Picker</h2>
-        <div id="bmSub" style="font-size:12px;color:var(--ink-mute)">Search any Indian district, city, or drop a pin directly on the map.</div>
+        <h2 id="bmTitle" style="font-size:17px;font-weight:800">Profiles &amp; Birth Details</h2>
+        <div id="bmSub" style="font-size:12px;color:var(--ink-mute)">Edit birth details, add unlimited family/friend profiles, or pin coordinates on the map.</div>
       </div>
       <button type="button" class="btn btn-sm" id="bmClose">✕ Close</button>
     </div>
     <div class="modal-body">
-      <div id="bmPresetRow" class="row" style="margin-bottom:12px">
-        <span style="font-size:11px;font-weight:700;color:var(--ink-mute);text-transform:uppercase">Quick Sample:</span>
-        ${PRESETS.map((p) => `<button type="button" class="btn btn-sm btn-subtle" data-bm-preset="${p.id}">${p.name.split(' ')[0]} (${p.date.slice(0, 4)})</button>`).join('')}
+      <div id="bmProfilesBar" class="prof-mgr-bar" hidden>
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span style="font-size:10.5px;font-weight:800;letter-spacing:0.06em;color:var(--ink-mute);text-transform:uppercase">Saved Profiles in This Browser</span>
+          <button type="button" id="bmAddNewBtn" class="btn btn-sm btn-primary">＋ Add New Profile</button>
+        </div>
+        <div id="bmProfileChips" class="prof-chip-list"></div>
       </div>
 
       <form id="bmForm" class="stack" style="gap:14px">
         <div class="form-grid">
           <div class="field">
             <label for="bmName">Full Name</label>
-            <input id="bmName" class="input" type="text" required placeholder="e.g., Karthik / Priya" autocomplete="name"/>
+            <input id="bmName" name="name" class="input" type="text" required placeholder="e.g., Sangeeth / Priya" autocomplete="name"/>
           </div>
           <div class="field">
             <label for="bmDate">Date of Birth</label>
-            <input id="bmDate" class="input" type="date" required/>
+            <input id="bmDate" name="date" class="input" type="date" required min="1850-01-01" max="2035-12-31"/>
           </div>
           <div class="field">
             <label for="bmTime">Exact Time of Birth (24h Local)</label>
-            <input id="bmTime" class="input" type="time" step="60" required/>
+            <input id="bmTime" name="time" class="input" type="time" step="60" required/>
           </div>
         </div>
 
         <div class="field">
           <label for="bmPlaceSearch">Search Birth District, City, or Town</label>
           <div class="row" style="flex-wrap:nowrap">
-            <input id="bmPlaceSearch" class="input" type="search" placeholder="Type district or city (e.g., Madurai, Thrissur, Pune, Jaipur, London)..." autocomplete="off"/>
+            <input id="bmPlaceSearch" name="placeSearch" class="input" type="search" placeholder="Type district or city (e.g., Madurai, Thrissur, Pune, Jaipur, London)..." autocomplete="off" autocorrect="off" spellcheck="false"/>
           </div>
-          <div id="bmSearchStatus" style="font-size:11px;color:var(--ink-mute)">Showing local districts &amp; live OpenStreetMap lookup when online.</div>
+          <div id="bmSearchStatus" style="font-size:11px;color:var(--ink-mute)">Showing built-in districts &amp; live OpenStreetMap lookup when online.</div>
           <div id="bmResults" class="search-results" hidden></div>
         </div>
 
@@ -65,25 +69,28 @@ export function createBirthModal({onSave}) {
         <div class="form-grid">
           <div class="field">
             <label for="bmPlaceLabel">Selected Place Label</label>
-            <input id="bmPlaceLabel" class="input" type="text" required/>
+            <input id="bmPlaceLabel" name="placeName" class="input" type="text" required/>
           </div>
           <div class="field">
             <label for="bmLat">Latitude (°N positive)</label>
-            <input id="bmLat" class="input" type="number" step="0.0001" min="-75" max="75" required/>
+            <input id="bmLat" name="lat" class="input" type="number" step="0.0001" min="-75" max="75" required/>
           </div>
           <div class="field">
             <label for="bmLon">Longitude (°E positive)</label>
-            <input id="bmLon" class="input" type="number" step="0.0001" min="-180" max="180" required/>
+            <input id="bmLon" name="lon" class="input" type="number" step="0.0001" min="-180" max="180" required/>
           </div>
           <div class="field">
             <label for="bmTz">Timezone (UTC Offset hrs, IST = 5.5)</label>
-            <input id="bmTz" class="input" type="number" step="0.25" min="-12" max="14" required/>
+            <input id="bmTz" name="tz" class="input" type="number" step="0.25" min="-12" max="14" required/>
           </div>
         </div>
 
-        <div class="row" style="justify-content:flex-end;padding-top:6px;border-top:1px solid var(--border)">
-          <button type="button" class="btn" id="bmCancel">Cancel</button>
-          <button type="submit" class="btn btn-primary" id="bmSubmit">Compute Full Jyotisha Analysis</button>
+        <div class="row" style="justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid var(--border)">
+          <button type="button" class="btn btn-sm" id="bmDeleteBtn" hidden style="color:var(--accent)">Delete Profile</button>
+          <div class="row" style="gap:8px;margin-inline-start:auto">
+            <button type="button" class="btn" id="bmCancel">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="bmSubmit">Save Profile</button>
+          </div>
         </div>
       </form>
     </div>
@@ -92,21 +99,23 @@ export function createBirthModal({onSave}) {
   wireLightDismiss(dlg);
 
   const $ = (s) => dlg.querySelector(s);
-  let targetRole = 'primary';
+  let targetRole = 'primary'; // 'primary' | 'spouse'
+  let editingId = null; // null => creating a new profile
+  let allProfiles = [];
   let abortCtrl = null;
   let debounceTimer = null;
   let revGeoSeq = 0;
 
   const map = createMapPicker($('#bmMapHost'), {
-    lat: 26.9124,
-    lon: 75.7873,
+    lat: 20.5937,
+    lon: 78.9629,
     zoom: 5,
     onPick: async (lat, lon) => {
       const seq = ++revGeoSeq;
       $('#bmLat').value = lat.toFixed(4);
       $('#bmLon').value = lon.toFixed(4);
       $('#bmTz').value = estimateTimezone(lat, lon);
-      $('#bmPlaceLabel').value = `Locating (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)…`;
+      $('#bmPlaceLabel').value = `Locating (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)...`;
       const rev = await reverseGeocode(lat, lon);
       if (seq !== revGeoSeq) return;
       $('#bmPlaceLabel').value = rev.name;
@@ -156,7 +165,7 @@ export function createBirthModal({onSave}) {
     clearTimeout(debounceTimer);
     if (abortCtrl) abortCtrl.abort();
     if (q.length < 2) return;
-    $('#bmSearchStatus').textContent = 'Searching OpenStreetMap districts & towns…';
+    $('#bmSearchStatus').textContent = 'Searching OpenStreetMap districts & towns...';
     debounceTimer = setTimeout(async () => {
       abortCtrl = new AbortController();
       const remote = await searchRemotePlaces(q, abortCtrl.signal);
@@ -166,14 +175,15 @@ export function createBirthModal({onSave}) {
           if (!merged.some((m) => Math.hypot(m.lat - r.lat, m.lon - r.lon) < 0.15)) merged.push(r);
         }
         renderResults(merged.slice(0, 8));
-        $('#bmSearchStatus').textContent = `Found ${merged.length} matching places (offline + OpenStreetMap).`;
+        $('#bmSearchStatus').textContent = `Found ${merged.length} matching places.`;
       } else {
-        $('#bmSearchStatus').textContent = local.length ? `Showing ${local.length} built-in Indian/world districts.` : 'No matches found — tap directly on the map below.';
+        $('#bmSearchStatus').textContent = local.length
+          ? `Showing ${local.length} built-in districts/cities.`
+          : 'No matches found — tap directly on the map below.';
       }
     }, 340);
   });
 
-  // Update map pin if lat/lon typed manually
   const syncManualCoords = () => {
     const la = Number($('#bmLat').value);
     const lo = Number($('#bmLon').value);
@@ -182,51 +192,120 @@ export function createBirthModal({onSave}) {
   $('#bmLat').addEventListener('change', syncManualCoords);
   $('#bmLon').addEventListener('change', syncManualCoords);
 
-  $('#bmPresetRow').addEventListener('click', (e) => {
-    const id = e.target.closest('[data-bm-preset]')?.dataset.bmPreset;
-    const p = PRESETS.find((x) => x.id === id);
-    if (!p) return;
-    fillForm(p);
-  });
-
-  const fillForm = (data) => {
+  const fillForm = (data, isBlank = false) => {
     revGeoSeq++;
-    $('#bmName').value = data.name || '';
-    $('#bmDate').value = data.date || '1990-05-15';
-    $('#bmTime').value = data.time || '06:15';
-    $('#bmPlaceLabel').value = data.placeName || 'Jaipur, Rajasthan';
+    $('#bmName').value = isBlank ? '' : (data?.name || '');
+    $('#bmDate').value = isBlank ? '' : (data?.date || '');
+    $('#bmTime').value = isBlank ? '06:30' : (data?.time || '06:30');
+    $('#bmPlaceLabel').value = isBlank ? '' : (data?.placeName || '');
     $('#bmPlaceSearch').value = '';
     $('#bmResults').hidden = true;
-    $('#bmLat').value = Number(data.lat ?? 26.9124).toFixed(4);
-    $('#bmLon').value = Number(data.lon ?? 75.7873).toFixed(4);
-    $('#bmTz').value = data.tz ?? 5.5;
-    map.setPin(Number(data.lat ?? 26.9124), Number(data.lon ?? 75.7873), 6);
+    const lat = Number(data?.lat ?? 20.5937);
+    const lon = Number(data?.lon ?? 78.9629);
+    $('#bmLat').value = isBlank ? '20.5937' : lat.toFixed(4);
+    $('#bmLon').value = isBlank ? '78.9629' : lon.toFixed(4);
+    $('#bmTz').value = data?.tz ?? 5.5;
+    map.setPin(lat, lon, isBlank ? 4 : 6);
   };
+
+  function renderProfileChips() {
+    const bar = $('#bmProfilesBar');
+    if (targetRole !== 'primary') {
+      bar.hidden = true;
+      $('#bmDeleteBtn').hidden = true;
+      return;
+    }
+    bar.hidden = false;
+    const list = $('#bmProfileChips');
+    list.innerHTML = allProfiles
+      .map(
+        (p) => `
+      <button type="button" class="prof-chip ${p.id === editingId ? 'active' : ''}" data-prof-pick="${p.id}">
+        <b>${p.name}</b>
+        <span>${p.date.slice(0, 4)}</span>
+      </button>`,
+      )
+      .join('');
+    $('#bmDeleteBtn').hidden = !editingId || allProfiles.length === 0;
+  }
+
+  $('#bmProfileChips').addEventListener('click', (e) => {
+    const id = e.target.closest('[data-prof-pick]')?.dataset.profPick;
+    if (!id) return;
+    const found = allProfiles.find((p) => p.id === id);
+    if (!found) return;
+    editingId = found.id;
+    $('#bmTitle').textContent = `Edit Profile · ${found.name}`;
+    $('#bmSubmit').textContent = 'Save Profile Changes';
+    fillForm(found, false);
+    renderProfileChips();
+    if (onSwitchProfile) onSwitchProfile(found.id);
+  });
+
+  $('#bmAddNewBtn').addEventListener('click', () => {
+    editingId = null;
+    $('#bmTitle').textContent = 'Add New Birth Profile';
+    $('#bmSubmit').textContent = 'Create & Switch to Profile';
+    fillForm(null, true);
+    renderProfileChips();
+    $('#bmName').focus();
+  });
+
+  $('#bmDeleteBtn').addEventListener('click', () => {
+    if (!editingId) return;
+    const idToDelete = editingId;
+    dlg.close();
+    if (onDeleteProfile) onDeleteProfile(idToDelete);
+  });
 
   $('#bmClose').addEventListener('click', () => dlg.close());
   $('#bmCancel').addEventListener('click', () => dlg.close());
+
   $('#bmForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const payload = {
-      name: $('#bmName').value.trim() || 'Native',
-      date: $('#bmDate').value || '1990-05-15',
-      time: $('#bmTime').value || '06:15',
+      id: targetRole === 'primary' ? editingId : undefined,
+      name: $('#bmName').value.trim() || (targetRole === 'spouse' ? 'Partner' : 'Native'),
+      date: $('#bmDate').value,
+      time: $('#bmTime').value || '12:00',
       placeName: $('#bmPlaceLabel').value.trim() || 'Custom Coordinates',
       lat: Number($('#bmLat').value),
       lon: Number($('#bmLon').value),
       tz: Number($('#bmTz').value),
     };
     dlg.close();
-    if (onSave) onSave(targetRole, payload);
+    if (onSave) onSave(targetRole, payload, targetRole === 'primary' && !editingId);
   });
 
   return {
-    open(role, currentData) {
+    open(role, currentData, profilesList = [], startNew = false) {
       targetRole = role;
-      $('#bmTitle').textContent = role === 'spouse' ? 'Spouse / Partner Birth Chart' : 'Enter Birth Details & Place';
-      $('#bmSubmit').textContent = role === 'spouse' ? 'Analyze Compatibility & Joint Life Timeline' : 'Compute Full Jyotisha Analysis';
-      dlg.showModal();
-      fillForm(currentData);
+      allProfiles = profilesList || [];
+      if (role === 'spouse') {
+        editingId = null;
+        $('#bmTitle').textContent = 'Enter Partner Birth Details';
+        $('#bmSub').textContent = 'Add your partner’s birth date, time, and place for 36-point Ashtakoota & Joint Life Timeline.';
+        $('#bmSubmit').textContent = 'Analyze Compatibility & Joint Timeline';
+        dlg.showModal();
+        fillForm(currentData, !currentData);
+        renderProfileChips();
+      } else if (startNew) {
+        editingId = null;
+        $('#bmTitle').textContent = 'Add New Birth Profile';
+        $('#bmSub').textContent = 'Profiles are saved in your browser — hover and scroll the topbar name to switch anytime.';
+        $('#bmSubmit').textContent = 'Create & Switch to Profile';
+        dlg.showModal();
+        fillForm(null, true);
+        renderProfileChips();
+      } else {
+        editingId = currentData?.id || null;
+        $('#bmTitle').textContent = currentData?.name ? `Edit Profile · ${currentData.name}` : 'Profiles & Birth Details';
+        $('#bmSub').textContent = 'Hover & scroll the profile name in the topbar to switch profiles, or add more below.';
+        $('#bmSubmit').textContent = 'Save Profile Changes';
+        dlg.showModal();
+        fillForm(currentData, !currentData);
+        renderProfileChips();
+      }
       setTimeout(() => map.draw(), 60);
     },
     dialog: dlg,
