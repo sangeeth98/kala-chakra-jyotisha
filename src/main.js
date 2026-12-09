@@ -115,7 +115,7 @@ function bootApp() {
   let profile = null;
   let spouseProfile = null; // Either active profile's saved real partner OR a simulated hypothetical match
   let simulatedSpouseBirth = null;
-  let spouseTab = 'finder'; // 'finder' (WASM Linear Regression) | 'analysis' (Full 36-pt & Joint Timeline)
+  let spouseTab = 'analysis'; // Primary: 'analysis' (Real Partner) | Hidden lab: 'finder' (WASM OLS)
   let age = 25;
   let cachedTodayAstro = null;
 
@@ -145,9 +145,6 @@ function bootApp() {
   }
 
   hydrateActiveProfile(true);
-  if (spouseProfile && !simulatedSpouseBirth) {
-    spouseTab = 'analysis';
-  }
 
   const mqLarge = window.matchMedia('(min-width: 768px)');
   let tracked = 4; // Guru
@@ -189,7 +186,7 @@ function bootApp() {
       profiles = res.profiles;
       activeProfileId = res.saved.id;
       simulatedSpouseBirth = null;
-      spouseTab = 'finder';
+      spouseTab = 'analysis';
       hydrateActiveProfile(true);
       persist();
       renderAll();
@@ -540,7 +537,7 @@ function bootApp() {
       simulatedSpouseBirth = null;
       selectedMahaIdx = null;
       hydrateActiveProfile(true);
-      spouseTab = spouseProfile ? 'analysis' : 'finder';
+      spouseTab = 'analysis';
       cockpit.resetTrails();
       persist();
       renderAll();
@@ -624,7 +621,7 @@ function bootApp() {
       if (rec) rec.spouseBirth = null;
       simulatedSpouseBirth = null;
       spouseProfile = null;
-      spouseTab = 'finder';
+      spouseTab = 'analysis';
       persist();
       renderAll();
     },
@@ -669,7 +666,7 @@ function bootApp() {
         simulatedSpouseBirth = null;
         selectedMahaIdx = null;
         hydrateActiveProfile(true);
-        spouseTab = spouseProfile ? 'analysis' : 'finder';
+        spouseTab = 'analysis';
         cockpit.resetTrails();
       }
       persist();

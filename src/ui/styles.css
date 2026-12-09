@@ -2051,6 +2051,56 @@ details.astro-details summary { cursor: pointer; font-size: 12.5px; font-weight:
 @media (max-width: 900px) {
   .finder-reg-grid { grid-template-columns: 1fr; }
 }
+/* Quiet secondary disclosure for the hidden Hypothetical Match Lab */
+.hypo-lab-disclosure {
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  padding: 9px 13px;
+  background: transparent;
+  color: var(--ink-mute);
+}
+.hypo-lab-disclosure summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-mute);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hypo-lab-disclosure summary::-webkit-details-marker { display: none; }
+.hypo-lab-disclosure summary::before {
+  content: '▸';
+  font-size: 11px;
+  transition: transform 150ms ease;
+}
+.hypo-lab-disclosure[open] summary::before { transform: rotate(90deg); }
+.hypo-lab-disclosure summary:hover { color: var(--ink-sec); }
+.hypo-lab-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--ink-sec);
+}
+.hypo-lab-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
 .finder-driver-row {
   display: flex;
   flex-direction: column;

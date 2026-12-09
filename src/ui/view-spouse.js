@@ -703,16 +703,39 @@ function renderAnalysisTab(host, appState, actions) {
 
   if (!spouseProfile) {
     host.innerHTML = `
-      <section class="card" style="max-inline-size:780px;margin:8px auto;text-align:center;padding:28px 20px">
-        <h2 style="font-size:clamp(1.2rem, 1rem + 0.9vw, 1.55rem);font-weight:800">Partner &amp; Joint Life Analysis</h2>
-        <p style="color:var(--ink-sec);max-inline-size:600px;margin:10px auto 18px;font-size:13.5px">
-          Enter a real partner’s birth details, or use the Hypothetical Match Finder (Rust WASM + Linear Regression) to discover optimal birth dates, times, and regions for your chart.
-        </p>
-        <div class="row" style="justify-content:center;gap:10px">
-          <button type="button" class="btn btn-primary" id="spEnterCustom">Enter Real Partner Birth Details</button>
-          <button type="button" class="btn" id="spOpenFinder">Open Hypothetical Match Finder</button>
-        </div>
-      </section>
+      <div class="stack" style="max-inline-size:780px;margin:8px auto">
+        <section class="card" style="text-align:center;padding:28px 20px">
+          <h2 style="font-size:clamp(1.2rem, 1rem + 0.9vw, 1.55rem);font-weight:800">Partner &amp; Joint Life Analysis</h2>
+          <p style="color:var(--ink-sec);max-inline-size:600px;margin:10px auto 18px;font-size:13.5px">
+            Enter a partner’s birth date, time, and birthplace to compare both charts side by side across shared calendar years.
+          </p>
+          <div class="grid-metrics" style="text-align:start;margin-bottom:20px">
+            <div style="padding:12px;border-radius:10px;background:var(--bg-subtle)">
+              <b style="color:var(--violet)">Ashtakoota (36 Points)</b>
+              <p style="margin:4px 0 0;font-size:12.5px;color:var(--ink-sec)">All 8 Kootas (Varna, Vashya, Tara, Yoni, Maitri, Gana, Bhakoot, Nadi) with classical cancellations.</p>
+            </div>
+            <div style="padding:12px;border-radius:10px;background:var(--bg-subtle)">
+              <b style="color:var(--accent)">Mutual Synastry &amp; D-9</b>
+              <p style="margin:4px 0 0;font-size:12.5px;color:var(--ink-sec)">House activations by Jupiter, Venus, and Saturn, plus Kuja balance and Navamsha axis.</p>
+            </div>
+            <div style="padding:12px;border-radius:10px;background:var(--bg-subtle)">
+              <b style="color:var(--good)">Joint Life Timeline</b>
+              <p style="margin:4px 0 0;font-size:12.5px;color:var(--ink-sec)">Calendar-aligned dual Dasha curves showing shared peaks and mutual cushioning during Sade Sati.</p>
+            </div>
+          </div>
+          <div class="row" style="justify-content:center;gap:10px">
+            <button type="button" class="btn btn-primary" id="spEnterCustom">Enter Partner Birth Details</button>
+          </div>
+        </section>
+
+        <details class="hypo-lab-disclosure">
+          <summary>Advanced · Explore hypothetical match windows (experimental)</summary>
+          <div class="hypo-lab-body">
+            <span>Run a Rust WebAssembly + linear regression sweep across age gaps and regions to inspect hypothetical best and average birth windows for your chart.</span>
+            <button type="button" class="btn btn-sm" id="spOpenFinder">Open Hypothetical Lab</button>
+          </div>
+        </details>
+      </div>
     `;
     host.querySelector('#spEnterCustom').addEventListener('click', () => actions.openSpouseModal());
     host.querySelector('#spOpenFinder').addEventListener('click', () => actions.setSpouseTab('finder'));
@@ -917,6 +940,14 @@ function renderAnalysisTab(host, appState, actions) {
           </div>
         </div>
       </section>
+
+      <details class="hypo-lab-disclosure">
+        <summary>Advanced · Hypothetical match lab (WASM + linear regression)</summary>
+        <div class="hypo-lab-body">
+          <span>Compare hypothetical partner birth dates, times, and regions statistically against your natal chart.</span>
+          <button type="button" class="btn btn-sm" id="spOpenFinderBottom">Open Hypothetical Lab</button>
+        </div>
+      </details>
     </div>
   `;
 
@@ -925,6 +956,8 @@ function renderAnalysisTab(host, appState, actions) {
 
   host.querySelector('#spEditBtn').addEventListener('click', () => actions.openSpouseModal());
   host.querySelector('#spClearBtn').addEventListener('click', () => actions.clearSpouse());
+  const openLabBottom = host.querySelector('#spOpenFinderBottom');
+  if (openLabBottom) openLabBottom.addEventListener('click', () => actions.setSpouseTab('finder'));
   const backBtn = host.querySelector('#spBackFinder');
   if (backBtn) backBtn.addEventListener('click', () => actions.setSpouseTab('finder'));
   const saveSimBtn = host.querySelector('#spSaveSim');
@@ -939,34 +972,26 @@ function renderAnalysisTab(host, appState, actions) {
 }
 
 export function renderSpouseView(container, appState, actions) {
-  const {spouseTab, spouseProfile, isSimulatedSpouse} = appState;
+  const {spouseTab} = appState;
 
-  container.innerHTML = `
-    <div class="stack">
-      <div class="spouse-mode-bar">
-        <div class="row" style="gap:6px" role="tablist" aria-label="Partner Studio Modes">
-          <button type="button" role="tab" class="btn btn-sm ${spouseTab === 'finder' ? 'btn-primary' : ''}" data-sp-tab="finder" aria-selected="${spouseTab === 'finder'}">
-            Hypothetical Match Finder (WASM + OLS)
-          </button>
-          <button type="button" role="tab" class="btn btn-sm ${spouseTab === 'analysis' ? 'btn-primary' : ''}" data-sp-tab="analysis" aria-selected="${spouseTab === 'analysis'}">
-            Partner Analysis${spouseProfile ? (isSimulatedSpouse ? ' (Simulated)' : ` · ${spouseProfile.birth.name}`) : ''}
-          </button>
+  if (spouseTab === 'finder') {
+    container.innerHTML = `
+      <div class="stack">
+        <div class="hypo-lab-bar">
+          <div class="row" style="gap:8px;align-items:center">
+            <button type="button" class="btn btn-sm" id="spReturnPartner">← Back to Partner</button>
+            <span style="font-size:12px;color:var(--ink-mute)">Experimental Lab · Hypothetical Compatibility Explorer</span>
+          </div>
+          <button type="button" class="btn btn-sm" id="spTopEnterPartner">Enter Real Partner</button>
         </div>
-        <button type="button" class="btn btn-sm" id="spTopEnterPartner">＋ Enter Real Partner</button>
+        <div id="spSubHost"></div>
       </div>
-      <div id="spSubHost"></div>
-    </div>
-  `;
-
-  container.querySelector('#spTopEnterPartner').addEventListener('click', () => actions.openSpouseModal());
-  container.querySelectorAll('[data-sp-tab]').forEach((b) => {
-    b.addEventListener('click', () => actions.setSpouseTab(b.dataset.spTab));
-  });
-
-  const subHost = container.querySelector('#spSubHost');
-  if (spouseTab === 'analysis') {
-    renderAnalysisTab(subHost, appState, actions);
-  } else {
-    renderFinderTab(subHost, appState, actions);
+    `;
+    container.querySelector('#spReturnPartner').addEventListener('click', () => actions.setSpouseTab('analysis'));
+    container.querySelector('#spTopEnterPartner').addEventListener('click', () => actions.openSpouseModal());
+    renderFinderTab(container.querySelector('#spSubHost'), appState, actions);
+    return;
   }
+
+  renderAnalysisTab(container, appState, actions);
 }
