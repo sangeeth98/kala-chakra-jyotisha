@@ -11,7 +11,7 @@ import {createLanguagePicker} from './lang-picker.js';
 import {createRegionCascade} from './region-cascade.js';
 import {themeLabel} from './theme.js';
 
-export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTheme, onOpenHelp}) {
+export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTheme, onOpenHelp, onOpenCombos}) {
   const wrap = document.createElement('div');
   wrap.className = 'onboard-shell';
   wrap.innerHTML = `
@@ -24,6 +24,7 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
         </div>
       </div>
       <div class="row" style="gap:6px">
+        <button type="button" id="obCombosBtn" class="btn btn-sm" title="Generic Rashi × Nakshatra × Dasha Matrix (no birth profile needed)">${t('nav.combos')}</button>
         <div id="obLangHost"></div>
         <button type="button" id="obThemeBtn" class="btn btn-sm">Auto</button>
         <button type="button" id="obHelpBtn" class="btn btn-sm">${t('btn.guide')}</button>
@@ -305,6 +306,7 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
     langPicker.update();
     $('#obBrandTitle').textContent = t('app.fullTitle');
     $('#obBrandTag').textContent = t('app.tagline');
+    $('#obCombosBtn').textContent = t('nav.combos');
     $('#obThemeBtn').textContent = themeLabel();
     $('#obHelpBtn').textContent = t('btn.guide');
     $('#obHeading').textContent = t('ob.title');
@@ -322,6 +324,7 @@ export function createOnboardingView({root, brandSvg, onCreateProfile, onCycleTh
     $('#obSubmit').textContent = t('btn.computeChart');
   }
 
+  $('#obCombosBtn').addEventListener('click', () => { if (onOpenCombos) onOpenCombos(); });
   $('#obThemeBtn').addEventListener('click', () => onCycleTheme());
   $('#obHelpBtn').addEventListener('click', () => onOpenHelp());
 

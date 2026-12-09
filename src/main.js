@@ -26,7 +26,7 @@ import {
   setLanguage,
   t,
 } from './i18n/index.js';
-import {createBirthModal} from './ui/birth-modal.js';
+import {createBirthModal, wireLightDismiss} from './ui/birth-modal.js';
 import {createChronoOdometer} from './ui/chrono-odometer.js';
 import {createCockpit} from './ui/cockpit.js';
 import {computeDailyVerdict, createDailyModal} from './ui/daily-modal.js';
@@ -37,6 +37,7 @@ import {createProfileRoller} from './ui/profile-roller.js';
 import {applyThemePreference, cycleThemePreference, getThemePreference, onThemeChange, themeLabel} from './ui/theme.js';
 import {createTimelineSeeker} from './ui/timeline-seeker.js';
 import {renderCalendarView} from './ui/view-calendar.js';
+import {renderCombosView} from './ui/view-combos.js';
 import {renderDashasView} from './ui/view-dashas.js';
 import {renderObservatoryView} from './ui/view-observatory.js';
 import {renderSpouseView} from './ui/view-spouse.js';
@@ -60,6 +61,7 @@ const ICONS = {
   calendar: `<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="4.2" width="14" height="13" rx="2"/><path d="M6.5 2.5v3M13.5 2.5v3M3 8.2h14"/></svg>`,
   dashas: `<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10M5 17h10M6.5 3c0 4 3.5 5 3.5 7s-3.5 3-3.5 7M13.5 3c0 4-3.5 5-3.5 7s3.5 3 3.5 7"/></svg>`,
   spouse: `<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="7.4" cy="10.2" r="4.6"/><circle cx="12.6" cy="10.2" r="4.6"/></svg>`,
+  combos: `<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="3" width="5.5" height="5.5" rx="1.2"/><rect x="11.5" y="3" width="5.5" height="5.5" rx="1.2"/><rect x="3" y="11.5" width="5.5" height="5.5" rx="1.2"/><rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.2"/></svg>`,
 };
 
 const NAV_TABS = [
@@ -68,6 +70,7 @@ const NAV_TABS = [
   {id: 'calendar', icon: ICONS.calendar, label: 'Calendar'},
   {id: 'dashas', icon: ICONS.dashas, label: 'Dashas'},
   {id: 'spouse', icon: ICONS.spouse, label: 'Partner', secondary: true},
+  {id: 'combos', icon: ICONS.combos, label: 'Combos'},
 ];
 
 function todayKey() {
@@ -209,7 +212,37 @@ function bootApp() {
     onOpenHelp() {
       actions.openHelpModal();
     },
+    onOpenCombos() {
+      openCombosDialog();
+    },
   });
+
+  // Standalone profile-free modal so visitors on Onboarding can explore Collective Rashi × Nakshatra × Dasha Matrix!
+  const combosDlg = document.createElement('dialog');
+  combosDlg.className = 'modal wide';
+  combosDlg.setAttribute('closedby', 'any');
+  combosDlg.innerHTML = `
+    <div class="modal-head">
+      <div>
+        <h2 id="cmDlgTitle" style="font-size:17px;font-weight:800"></h2>
+        <div id="cmDlgSub" class="card-subtitle"></div>
+      </div>
+      <button type="button" class="btn btn-sm" id="cmDlgClose">✕ Close</button>
+    </div>
+    <div id="cmDlgBody" class="modal-body"></div>
+  `;
+  document.body.appendChild(combosDlg);
+  wireLightDismiss(combosDlg);
+  combosDlg.querySelector('#cmDlgClose').addEventListener('click', () => combosDlg.close());
+  combosDlg.addEventListener('close', () => { combosDlg.querySelector('#cmDlgBody').replaceChildren(); });
+
+  function openCombosDialog() {
+    combosDlg.querySelector('#cmDlgTitle').textContent = t('drawer.combos.title');
+    combosDlg.querySelector('#cmDlgSub').textContent = t('drawer.combos.sub');
+    combosDlg.querySelector('#cmDlgClose').textContent = `✕ ${t('btn.close')}`;
+    renderCombosView(combosDlg.querySelector('#cmDlgBody'), {}, actions);
+    if (!combosDlg.open) combosDlg.showModal();
+  }
 
   // 1. Mobile & Reader Shell
   const readerEl = document.createElement('div');
@@ -357,6 +390,7 @@ function bootApp() {
     calendar: 'nav.calendar',
     dashas: 'nav.dashas',
     spouse: 'nav.partner',
+    combos: 'nav.combos',
   };
 
   function renderReaderChrome(appState) {
@@ -437,6 +471,7 @@ function bootApp() {
       else if (activeTab === 'calendar') renderCalendarView(host, appState, actions);
       else if (activeTab === 'dashas') renderDashasView(host, appState, actions);
       else if (activeTab === 'spouse') renderSpouseView(host, appState, actions);
+      else if (activeTab === 'combos') renderCombosView(host, appState, actions);
     }
   }
 
@@ -802,10 +837,12 @@ function bootApp() {
   mqLarge.addEventListener('change', () => renderAll());
   onThemeChange(() => {
     onboarding.refreshTheme();
+    if (combosDlg.open) openCombosDialog();
     renderAll();
   });
   onLangChange(() => {
     onboarding.refreshLang();
+    if (combosDlg.open) openCombosDialog();
     renderAll();
   });
 
@@ -816,12 +853,13 @@ function bootApp() {
     '3': ['calendar', 'calendar'],
     '4': ['dashas', 'dashas'],
     '5': ['spouse', 'spouse'],
+    '6': ['combos', 'combos'],
   };
 
   addEventListener('keydown', (e) => {
     if (!profile) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return; // Never override browser shortcuts!
-    if (birthModal.dialog.open || helpModal.dialog.open || dailyModal.dialog.open) return;
+    if (birthModal.dialog.open || helpModal.dialog.open || dailyModal.dialog.open || combosDlg.open) return;
     if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName) || e.target.isContentEditable) return;
 
     const k = e.key;
