@@ -3,7 +3,7 @@
 // smooth path interpolation, personal milestone journal, and per-event AI deep dive.
 
 import {clamp, fromJulianDay, GRAHAS, sampleLifeCurves, SIDEREAL_YEAR} from '../engine/ephemeris.js';
-import {dimName, grahaName, grahaShort, t} from '../i18n/index.js';
+import {dimName, formatDisplayDate, grahaName, grahaShort, t} from '../i18n/index.js';
 import {getChartPalette, getDimPalette, isDarkTheme, planetInk} from './theme.js';
 
 const SCALES = [
@@ -266,8 +266,9 @@ export function renderTimelineView(container, appState, actions) {
           ${lifeScores.sadeSati ? `<span class="badge badge-violet">${t('term.sadeSati')} · ${lifeScores.sadePhase || lifeScores.sadeSatiPhase || ''}</span>` : ''}
         </div>
 
-        <div class="table-wrap" style="border:0;background:transparent" tabindex="0" role="region" aria-label="Interactive Life Curve">
-          <svg id="tlHorizonSvg" viewBox="0 0 ${W} ${H}" style="width:100%;min-inline-size:620px;height:auto;display:block;cursor:ew-resize;touch-action:none">${svg}</svg>
+        <div class="tl-chart-stage table-wrap" style="border:0;background:transparent;position:relative" tabindex="0" role="region" aria-label="Interactive Life Curve">
+          <svg id="tlHorizonSvg" viewBox="0 0 ${W} ${H}" style="width:100%;min-inline-size:620px;height:auto;display:block;cursor:ew-resize;touch-action:none">${svg}<line id="tlHoverLine" x1="0" y1="${PADT}" x2="0" y2="${PADT + PH}" stroke="var(--ink)" stroke-opacity="0.48" stroke-width="1.3" stroke-dasharray="3 3" visibility="hidden"/></svg>
+          <div id="tlHoverTip" class="tl-hover-tip" hidden role="tooltip"></div>
         </div>
       </section>
 
@@ -320,24 +321,76 @@ export function renderTimelineView(container, appState, actions) {
   `;
 
   const svgEl = container.querySelector('#tlHorizonSvg');
+  const hoverLine = container.querySelector('#tlHoverLine');
+  const hoverTip = container.querySelector('#tlHoverTip');
   let scrubbing = false;
-  const scrubToClientX = (clientX) => {
+  const ageAtClientX = (clientX) => {
     const r = svgEl.getBoundingClientRect();
-    const frac = clamp((clientX - r.left) / r.width, 0, 1);
+    const frac = clamp((clientX - r.left) / Math.max(1, r.width), 0, 1);
     const svgX = frac * W;
-    const newAge = clamp(startAge + ((svgX - PADL) / PW) * (endAge - startAge), 0, 100);
-    actions.setAge(newAge);
+    const hAge = clamp(startAge + ((svgX - PADL) / PW) * (endAge - startAge), startAge, endAge);
+    return {hAge, svgX: clamp(svgX, PADL, W - PADR), frac};
+  };
+  const showHorizonTip = (clientX) => {
+    const {hAge, svgX, frac} = ageAtClientX(clientX);
+    hoverLine.setAttribute('x1', svgX.toFixed(1));
+    hoverLine.setAttribute('x2', svgX.toFixed(1));
+    hoverLine.setAttribute('visibility', 'visible');
+
+    const cal = fromJulianDay(profile.birth.jd + hAge * SIDEREAL_YEAR, profile.birth.tz || 5.5);
+    const datePretty = formatDisplayDate(cal.year, cal.month, cal.day);
+    // Find nearest sampled curve point
+    let bestPt = curves[0];
+    let bestDist = Infinity;
+    for (const pt of curves) {
+      const dist = Math.abs(pt.age - hAge);
+      if (dist < bestDist) { bestDist = dist; bestPt = pt; }
+    }
+    const dashas = profile.dashaData.dashas;
+    const maha = dashas.find((d) => hAge >= d.startAge && hAge < d.endAge) || dashas[dashas.length - 1];
+    const antar = maha?.antardashas?.find((a) => hAge >= a.startAge && hAge < a.endAge) || maha?.antardashas?.[0];
+    const span = Math.max(0.05, endAge - startAge);
+    const nearEv = profile.events.find((ev) => Math.abs(ev.age - hAge) / span < 0.018);
+
+    hoverTip.hidden = false;
+    hoverTip.innerHTML = `
+      <div class="tl-tip-head">
+        <b>${datePretty}</b>
+        <span class="mono">${hAge.toFixed(1)}y</span>
+      </div>
+      <div class="tl-tip-dasha">${maha ? grahaName(maha.lord) : ''}${antar ? ` → ${grahaName(antar.subLord)}` : ''}${bestPt?.sadeSati ? ` · ${t('term.sadeSati')}` : ''}</div>
+      <div class="tl-tip-scores">
+        <span>${t('daily.lifeScore')}: <b>${Math.round(bestPt?.composite ?? 0)}</b></span>
+        ${DIM_DEFS.filter((d) => activeDims[d.key]).slice(0, 3).map((d) => `<span style="color:${dimCols[d.key]}">${dimName(d.key).split('·')[0].trim()} <b>${Math.round(bestPt?.[d.key] ?? 0)}</b></span>`).join('')}
+      </div>
+      ${nearEv ? `<div class="tl-tip-ev">◆ ${nearEv.title}</div>` : ''}
+    `;
+    const clampedPct = clamp(frac * 100, 12, 88);
+    hoverTip.style.left = `${clampedPct.toFixed(2)}%`;
+  };
+  const hideHorizonTip = () => {
+    hoverLine.setAttribute('visibility', 'hidden');
+    hoverTip.hidden = true;
+  };
+  const scrubToClientX = (clientX) => {
+    const {hAge} = ageAtClientX(clientX);
+    actions.setAge(clamp(hAge, 0, 100));
   };
   svgEl.addEventListener('pointerdown', (e) => {
     const dm = e.target.closest('[data-tl-jump]');
     if (dm) { actions.setAge(Number(dm.dataset.tlJump)); return; }
     scrubbing = true;
     svgEl.setPointerCapture(e.pointerId);
+    showHorizonTip(e.clientX);
     scrubToClientX(e.clientX);
   });
-  svgEl.addEventListener('pointermove', (e) => { if (scrubbing) scrubToClientX(e.clientX); });
+  svgEl.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'touch' || scrubbing) showHorizonTip(e.clientX);
+    if (scrubbing) scrubToClientX(e.clientX);
+  });
+  svgEl.addEventListener('pointerleave', () => { if (!scrubbing) hideHorizonTip(); });
   svgEl.addEventListener('pointerup', () => { scrubbing = false; });
-  svgEl.addEventListener('pointercancel', () => { scrubbing = false; });
+  svgEl.addEventListener('pointercancel', () => { scrubbing = false; hideHorizonTip(); });
 
   container.addEventListener('click', (e) => {
     const sc = e.target.closest('[data-tl-scale]')?.dataset.tlScale;

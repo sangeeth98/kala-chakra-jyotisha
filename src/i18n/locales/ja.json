@@ -156,7 +156,25 @@
     "combo.trendTitle": "期間トレンド曲線",
     "combo.trendDaySub": "今後7日間の日の出 · チャンドラシュタマと好機を確認",
     "combo.trendMonthSub": "月間曲線 · 15日の出サンプル",
-    "combo.trendYearSub": "12ヶ月曲線 · 木星・土星と季節の波"
+    "combo.trendYearSub": "12ヶ月曲線 · 木星・土星と季節の波",
+    "combo.lensCalendar": "パンチャーンガ暦",
+    "combo.nallaNeram": "吉時間 (Nalla Neram)",
+    "combo.gowriNalla": "ガウリー吉時間",
+    "combo.rahuKalam": "ラーフ・カーラム",
+    "combo.yamagandam": "ヤマガンダ",
+    "combo.kuligai": "クリガイ",
+    "combo.abhijit": "アビジット・ムフールタ",
+    "combo.shoolam": "シューラム方位",
+    "combo.gowriTitle": "ガウリー暦 (8区分)",
+    "combo.gowriDay": "昼",
+    "combo.gowriNight": "夜",
+    "combo.monthChandraTitle": "月間チャンドラシュタマ日程（12星座別）",
+    "combo.monthChandraSub": "日付をクリックするとその日の詳細へ移動します",
+    "combo.dailySheetTitle": "日次パンチャーンガ",
+    "combo.inspectCohort": "行列で確認 →",
+    "prof.switchTitle": "プロフィール切替",
+    "prof.editCurrent": "編集",
+    "prof.addNew": "+ 新規追加"
   },
   "astro": {
     "grahas": [

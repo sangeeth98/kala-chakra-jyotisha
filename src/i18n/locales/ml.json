@@ -162,7 +162,25 @@
     "combo.trendTitle": "കാലഘട്ട പ്രവണത",
     "combo.trendDaySub": "അടുത്ത 7 സൂര്യോദയങ്ങൾ · ചന്ദ്രാഷ്ടമവും മികച്ച ദിവസങ്ങളും",
     "combo.trendMonthSub": "മാസ പ്രവണത · 15 സൂര്യോദയ സാമ്പിളുകൾ",
-    "combo.trendYearSub": "12-മാസ പ്രവണത · വ്യാഴം, ശനി പ്രഭാവം"
+    "combo.trendYearSub": "12-മാസ പ്രവണത · വ്യാഴം, ശനി പ്രഭാവം",
+    "combo.lensCalendar": "പഞ്ചാംഗം കലണ്ടർ",
+    "combo.nallaNeram": "നല്ല സമയം",
+    "combo.gowriNalla": "ഗൗരി നല്ല സമയം",
+    "combo.rahuKalam": "രാഹുകാലം",
+    "combo.yamagandam": "യമകണ്ഡം",
+    "combo.kuligai": "ഗുളികകാലം",
+    "combo.abhijit": "അഭിജിത് മുഹൂർത്തം",
+    "combo.shoolam": "ശൂലം & പരിഹാരം",
+    "combo.gowriTitle": "ഗൗരി പഞ്ചാംഗം",
+    "combo.gowriDay": "പകൽ",
+    "combo.gowriNight": "രാത്രി",
+    "combo.monthChandraTitle": "മാസത്തെ ചന്ദ്രാഷ്ടമ തീയതികൾ",
+    "combo.monthChandraSub": "ആ ദിവസത്തെ പഞ്ചാംഗം കാണാൻ തീയതി ക്ലിക്ക് ചെയ്യുക",
+    "combo.dailySheetTitle": "പ്രതിദിന പഞ്ചാംഗം",
+    "combo.inspectCohort": "പട്ടികയിൽ കാണുക →",
+    "prof.switchTitle": "ജാതകം മാറ്റുക",
+    "prof.editCurrent": "തിരുത്തുക",
+    "prof.addNew": "+ പുതിയ ജാതകം"
   },
   "astro": {
     "grahas": [

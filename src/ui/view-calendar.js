@@ -67,7 +67,10 @@ export function renderCalendarView(container, appState, actions) {
         <div class="card-head">
           <div>
             <h2 class="card-title">${t('term.panchanga')} · ${monthYearLbl}</h2>
-            <div class="card-subtitle">${t('cal.auspicious')}: ${goodDays} · ${t('cal.caution')}: ${cautionDays} · ${profile.birth.name}</div>
+            <div class="row" style="gap:6px;align-items:center;margin-top:3px">
+              <span class="card-subtitle">${t('cal.auspicious')}: ${goodDays} · ${t('cal.caution')}: ${cautionDays}</span>
+              <button type="button" class="btn btn-sm cal-prof-chip" data-cal-switch-profile title="${t('prof.switchTitle')}">${profile.birth.name}${appState.profiles?.length > 1 ? ` (${appState.profiles.length})` : ''} ▾</button>
+            </div>
           </div>
           <div class="row" style="gap:5px">
             <button type="button" class="btn btn-sm" data-cal-shift="-1" aria-label="Previous month">◀</button>
@@ -163,6 +166,10 @@ export function renderCalendarView(container, appState, actions) {
     actions.setDateDirect(ny, nm, 1);
   };
   container.addEventListener('click', (e) => {
+    if (e.target.closest('[data-cal-switch-profile]')) {
+      if (actions.openProfileSwitcher) actions.openProfileSwitcher();
+      return;
+    }
     const ageAttr = e.target.closest('[data-cal-age]')?.dataset.calAge;
     if (ageAttr !== undefined) { actions.setAge(Number(ageAttr)); return; }
     const sh = e.target.closest('[data-cal-shift]')?.dataset.calShift;

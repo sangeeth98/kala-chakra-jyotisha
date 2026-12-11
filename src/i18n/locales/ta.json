@@ -254,7 +254,25 @@
     "combo.trendTitle": "காலப் போக்கு வரைபடம்",
     "combo.trendDaySub": "அடுத்த 7 நாட்கள் · சந்திராஷ்டமம் & உச்ச நாட்கள்",
     "combo.trendMonthSub": "மாதப் போக்கு · 15 சூரிய உதய அளவீடுகள்",
-    "combo.trendYearSub": "12-மாதப் போக்கு · குரு, சனி & பருவ மாற்றம்"
+    "combo.trendYearSub": "12-மாதப் போக்கு · குரு, சனி & பருவ மாற்றம்",
+    "combo.lensCalendar": "பஞ்சாங்கம் நாட்காட்டி",
+    "combo.nallaNeram": "நல்ல நேரம்",
+    "combo.gowriNalla": "கௌரி நல்ல நேரம்",
+    "combo.rahuKalam": "இராகு காலம்",
+    "combo.yamagandam": "எமகண்டம்",
+    "combo.kuligai": "குளிகை",
+    "combo.abhijit": "அபிஜித் முகூர்த்தம்",
+    "combo.shoolam": "சூலம் & பரிகாரம்",
+    "combo.gowriTitle": "கௌரி பஞ்சாங்கம்",
+    "combo.gowriDay": "பகல்",
+    "combo.gowriNight": "இரவு",
+    "combo.monthChandraTitle": "மாதாந்திர சந்திராஷ்டமம் உள்ள தேதிகள்",
+    "combo.monthChandraSub": "அந்த நாளின் பஞ்சாங்கம் & கோசார நிலைக்குச் செல்ல தேதியை அழுத்தவும்",
+    "combo.dailySheetTitle": "தினசரி பஞ்சாங்கம்",
+    "combo.inspectCohort": "அட்டவணையில் காண்க →",
+    "prof.switchTitle": "பிறப்பு விவரம் மாற்றுக",
+    "prof.editCurrent": "திருத்து",
+    "prof.addNew": "+ புதிய ஜாதகம்"
   },
   "astro": {
     "grahas": [

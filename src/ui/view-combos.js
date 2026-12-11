@@ -13,10 +13,14 @@ import {
   REGIONAL_PRESETS,
 } from '../engine/collective-matrix.js';
 import {GRAHAS, RASHIS} from '../engine/ephemeris.js';
+import {computeMonthlyPanchangam} from '../engine/panchangam-calendar.js';
 import {
   dimName,
   formatDisplayDate,
+  formatMonthShort,
   formatMonthYear,
+  formatWeekdayShort,
+  getLang,
   grahaName,
   grahaShort,
   nakshatraName,
@@ -27,7 +31,9 @@ import {
   tarabalaBadge,
   tarabalaName,
   tithiName,
+  varaName,
 } from '../i18n/index.js';
+import {runViewTransition} from './motion.js';
 import {getDimPalette, isDarkTheme} from './theme.js';
 
 const DIM_KEYS = ['artha', 'dharma', 'kama', 'moksha', 'vitality'];
@@ -35,12 +41,13 @@ const DIM_KEYS = ['artha', 'dharma', 'kama', 'moksha', 'vitality'];
 // Persistent view state across theme/language re-renders
 const comboUiState = {
   period: 'day', // 'day' | 'week' | 'month' | 'year'
-  lens: 'rashi_nak', // 'rashi_nak' | 'rashi_dasha' | 'nak_5d'
+  lens: 'rashi_nak', // 'rashi_nak' | 'calendar' | 'rashi_dasha' | 'nak_5d'
   dimFilter: 'composite', // 'composite' | 'artha' | 'dharma' | 'kama' | 'moksha' | 'vitality'
   regionId: 'in_south',
   anchorDate: null, // {year, month, day} — defaults to today's calendar date
   selectedComboId: null, // 'r-nak'
   selectedDashaLord: null, // optional highlighted Mahadasha lord (0..8)
+  gowriMode: 'day', // 'day' | 'night'
 };
 
 function todayYMD() {
@@ -606,6 +613,7 @@ export function renderCombosView(container) {
               <input id="comboDateInput" type="date" class="input combo-date-in" value="${anchorIso}" min="1900-01-01" max="2100-12-31"/>
               <button type="button" class="btn btn-sm" data-combo-shift="1" aria-label="Next period">▶</button>
               <button type="button" class="btn btn-sm" id="comboTodayBtn">${t('btn.today')}</button>
+              <button type="button" class="btn btn-sm ${comboUiState.lens === 'calendar' ? 'btn-primary' : ''}" data-combo-lens="${comboUiState.lens === 'calendar' ? 'rashi_nak' : 'calendar'}" title="${t('combo.lensCalendar')}">📅 ${t('combo.lensCalendar')}</button>
             </div>
           </div>
         </div>
@@ -662,12 +670,243 @@ export function renderCombosView(container) {
         </section>
       </div>
 
-      <!-- 3. INTERACTIVE FULL-SCREEN MATRIX + DEEP COMBO INSPECTOR -->
+      <!-- 3. INTERACTIVE FULL-SCREEN WORKSPACE (MODERN PANCHANGAM CALENDAR OR MULTI-LENS MATRIX) -->
+      ${
+        comboUiState.lens === 'calendar'
+          ? (() => {
+              const isTa = getLang() === 'ta';
+              const mp = computeMonthlyPanchangam(comboUiState.anchorDate.year, comboUiState.anchorDate.month, comboUiState.regionId);
+              const selDayRec = mp.days[Math.min(mp.days.length - 1, Math.max(0, comboUiState.anchorDate.day - 1))] || mp.days[0];
+              const solarSpanLbl = mp.solarMonths.map((s) => (isTa ? s.ta : s.en)).join(' – ');
+              const samLbl = isTa ? `ஸ்ரீ ${mp.samvatsaraTa} வருடம்` : `${mp.samvatsaraEn} Year`;
+              const selSolarLbl = isTa ? `${selDayRec.solar.solarMonth.ta} ${selDayRec.solar.solarDay}` : `${selDayRec.solar.solarMonth.en} ${selDayRec.solar.solarDay}`;
+              const shoolamTxt = isTa
+                ? `${selDayRec.shoolam.dirTa} · ${selDayRec.shoolam.remTa}`
+                : `${selDayRec.shoolam.dirEn} · ${selDayRec.shoolam.remEn}`;
+              const gowriList = comboUiState.gowriMode === 'night' ? selDayRec.gowriNight : selDayRec.gowriDay;
+              const calCells = [];
+              for (let i = 0; i < mp.firstDow; i++) calCells.push(`<div class="panch-day empty" aria-hidden="true"></div>`);
+              for (const d of mp.days) {
+                const isSel = d.day === selDayRec.day;
+                const isSun = d.dow === 0;
+                const topMarker = d.markers.find((m) => m.id !== 'muhurtham') || d.markers[0];
+                const solarChip = d.solar.solarDay === 1
+                  ? `<span class="panch-solar-pill is-new">${isTa ? d.solar.solarMonth.ta : d.solar.solarMonth.en} 1</span>`
+                  : `<span class="panch-solar-pill">${d.solar.solarDay}</span>`;
+                calCells.push(`
+                  <button
+                    type="button"
+                    class="panch-day ${isSel ? 'selected' : ''} ${isSun ? 'is-sun' : ''} ${d.isSubhaMuhurtham ? 'is-subha' : ''}"
+                    data-panch-day="${d.year}-${pad2(d.month)}-${pad2(d.day)}"
+                    title="${formatDisplayDate(d.year, d.month, d.day)} · ${d.solar.solarMonth.en} ${d.solar.solarDay} · ${tithiName(d.tithiNum)} · ${nakshatraName(d.moonNak)} · ⚠8 ${rashiName(d.chandraRashi)}"
+                  >
+                    <div class="panch-day-top">
+                      <span class="panch-day-num">${d.day}</span>
+                      ${solarChip}
+                    </div>
+                    <div class="panch-day-nak">${nakshatraName(d.moonNak)}</div>
+                    <div class="panch-day-tithi">${d.paksha === 'Shukla' ? '◐' : '◑'} ${tithiName(d.tithiNum)}</div>
+                    <div class="panch-day-foot">
+                      ${
+                        topMarker
+                          ? `<span class="panch-mark tone-${topMarker.tone}">${topMarker.glyph} ${isTa ? topMarker.ta : topMarker.en}</span>`
+                          : `<span class="panch-ch-mini">⚠8 ${rashiShort(d.chandraRashi)}</span>`
+                      }
+                      ${d.isSubhaMuhurtham && topMarker?.id !== 'muhurtham' ? `<span class="panch-subha-dot" title="Subha Muhurtham">❖</span>` : ''}
+                    </div>
+                  </button>`);
+              }
+
+              return `
+      <div class="combo-panch-layout">
+        <div class="stack" style="gap:14px;min-inline-size:0">
+          <section class="card panch-cal-card" aria-label="Modern Collective Tamil and Vedic Panchangam Calendar">
+            <div class="card-head" style="margin-bottom:12px">
+              <div class="combo-seg-group" role="tablist" aria-label="Matrix Visualization Mode">
+                <button type="button" role="tab" class="combo-seg-btn" data-combo-lens="rashi_nak" aria-selected="false">${t('combo.lensRashiNak')}</button>
+                <button type="button" role="tab" class="combo-seg-btn active" data-combo-lens="calendar" aria-selected="true">${t('combo.lensCalendar')}</button>
+                <button type="button" role="tab" class="combo-seg-btn" data-combo-lens="rashi_dasha" aria-selected="false">${t('combo.lensRashiDasha')}</button>
+                <button type="button" role="tab" class="combo-seg-btn" data-combo-lens="nak_5d" aria-selected="false">${t('combo.lensNak5d')}</button>
+              </div>
+              <div class="row" style="gap:6px;align-items:center">
+                <button type="button" class="btn btn-sm panch-circle-btn" data-panch-month-shift="-1" aria-label="Previous month">◀</button>
+                <span class="panch-month-pill">${formatMonthYear(mp.year, mp.month)}</span>
+                <button type="button" class="btn btn-sm panch-circle-btn" data-panch-month-shift="1" aria-label="Next month">▶</button>
+              </div>
+            </div>
+
+            <div class="panch-month-banner">
+              <div>
+                <h2 class="panch-big-month">${formatMonthYear(mp.year, mp.month)}</h2>
+                <div class="row" style="gap:6px;margin-top:4px">
+                  <span class="badge badge-accent">${solarSpanLbl}</span>
+                  <span class="badge badge-mute">${samLbl}</span>
+                  <span class="badge badge-mute">${mp.region.short} · ${mp.region.lunarMode}</span>
+                </div>
+              </div>
+              <div class="panch-legend">
+                <span><b style="color:var(--gold)">●</b> ${isTa ? 'பௌர்ணமி' : 'Purnima'}</span>
+                <span><b style="color:var(--violet)">○</b> ${isTa ? 'அமாவாசை' : 'Amavasya'}</span>
+                <span><b style="color:var(--good)">✦</b> ${isTa ? 'ஏகாதசி' : 'Ekadashi'}</span>
+                <span><b style="color:var(--blue)">☽</b> ${isTa ? 'பிரதோஷம்' : 'Pradosham'}</span>
+                <span><b style="color:var(--good)">❖</b> ${isTa ? 'முகூர்த்தம்' : 'Muhurtham'}</span>
+              </div>
+            </div>
+
+            <div class="panch-grid" role="grid" aria-label="${formatMonthYear(mp.year, mp.month)}">
+              ${[0, 1, 2, 3, 4, 5, 6].map((dow) => `<div class="panch-dow ${dow === 0 ? 'is-sun' : ''}">${formatWeekdayShort(dow)}</div>`).join('')}
+              ${calCells.join('')}
+            </div>
+          </section>
+
+          <!-- 12-RASHI MONTHLY CHANDRASHTAMA LOOKUP STRIP (MODERNIZED TAMIL CALENDAR BOTTOM TABLE) -->
+          <section class="card panch-chandra-card" aria-label="Monthly Chandrashtama Dates by Rashi">
+            <div class="card-head" style="margin-bottom:10px">
+              <div>
+                <h3 class="card-title">${t('combo.monthChandraTitle')}</h3>
+                <div class="card-subtitle">${t('combo.monthChandraSub')}</div>
+              </div>
+              <span class="badge badge-accent">⚠8 ${t('term.chandrashtama')}</span>
+            </div>
+            <div class="panch-chandra-grid">
+              ${mp.chandrashtamaByRashi
+                .map((dayNums, rIdx) => {
+                  const isActiveCh = selDayRec.chandraRashi === rIdx;
+                  return `
+                  <div class="panch-ch-card ${isActiveCh ? 'active' : ''}">
+                    <div class="panch-ch-head">
+                      <span>${RASHIS[rIdx].glyph} <b>${rashiName(rIdx)}</b></span>
+                    </div>
+                    <div class="panch-ch-dates">
+                      ${dayNums
+                        .map(
+                          (dn) => `<button type="button" class="panch-ch-pill ${dn === selDayRec.day ? 'current' : ''}" data-panch-day="${mp.year}-${pad2(mp.month)}-${pad2(dn)}">${dn}</button>`,
+                        )
+                        .join('')}
+                    </div>
+                  </div>`;
+                })
+                .join('')}
+            </div>
+          </section>
+        </div>
+
+        <!-- RIGHT STICKY MODERN DAILY TEAR-OFF PANCHANGAM SHEET (INSPIRED BY DAILY TAMIL CALENDAR + MODERN BENTO) -->
+        <aside class="card panch-sheet" aria-label="${t('combo.dailySheetTitle')}">
+          <div class="panch-hero">
+            <div class="panch-hero-left">
+              <div class="panch-hero-daynum">${pad2(selDayRec.day)}</div>
+              <div>
+                <div class="panch-hero-my">${formatMonthShort(selDayRec.month).toUpperCase()} ${selDayRec.year}</div>
+                <div class="panch-hero-dow">${varaName(selDayRec.dow)}</div>
+              </div>
+            </div>
+            <div class="panch-hero-right">
+              <span class="panch-hero-solar">${selSolarLbl}</span>
+              <span class="panch-hero-sam">${samLbl}</span>
+              <span class="panch-hero-sun mono">☀ ${selDayRec.sun.sunriseStr} · ☾ ${selDayRec.sun.sunsetStr}</span>
+            </div>
+          </div>
+
+          <div class="row" style="gap:5px;margin:10px 0">
+            <span class="badge badge-${selDayRec.amirthathiTone}">${isTa ? (selDayRec.amirthathiYoga === 'Marana' ? 'மரண யோகம்' : selDayRec.amirthathiYoga === 'Amirtha' ? 'அமிர்த யோகம்' : 'சித்த யோகம்') : `${selDayRec.amirthathiYoga} Yoga`}</span>
+            <span class="badge badge-mute">${pakshaName(selDayRec.paksha)}</span>
+            ${selDayRec.markers.map((mk) => `<span class="badge badge-${mk.tone}">${mk.glyph} ${isTa ? mk.ta : mk.en}</span>`).join('')}
+          </div>
+
+          <!-- 5-ANGA PANCHANGAM BENTO TILES -->
+          <div class="panch-anga-grid">
+            <div class="panch-tile">
+              <span>${t('term.tithi').toUpperCase()}</span>
+              <b>${tithiName(selDayRec.tithiNum)}</b>
+              <small>${pakshaName(selDayRec.paksha)} · #${selDayRec.tithiNum}/30</small>
+            </div>
+            <div class="panch-tile">
+              <span>${t('term.nakshatra').toUpperCase()}</span>
+              <b>${nakshatraName(selDayRec.moonNak)}</b>
+              <small>${rashiName(selDayRec.moonRashi)}</small>
+            </div>
+            <div class="panch-tile">
+              <span>${t('term.yoga').toUpperCase()} · KARANA</span>
+              <b>${selDayRec.yogaName}</b>
+              <small>${selDayRec.karana}</small>
+            </div>
+            <div class="panch-tile tone-care">
+              <span>⚠ ${t('term.chandrashtama').toUpperCase()}</span>
+              <b>${RASHIS[selDayRec.chandraRashi].glyph} ${rashiName(selDayRec.chandraRashi)}</b>
+              <small>${selDayRec.chandraNaks.map((n) => nakshatraName(n)).join(', ')}</small>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-sm" style="width:100%;margin:8px 0 12px" data-inspect-chandra="${selDayRec.chandraRashi}">
+            ${RASHIS[selDayRec.chandraRashi].glyph} ${rashiName(selDayRec.chandraRashi)} · ${t('combo.inspectCohort')}
+          </button>
+
+          <!-- AUSPICIOUS & CAUTION TIME WINDOWS -->
+          <div class="panch-timings">
+            <div class="panch-time-row good">
+              <span>${t('combo.nallaNeram')}</span>
+              <b class="mono">AM ${selDayRec.nallaNeram.am} · PM ${selDayRec.nallaNeram.pm}</b>
+            </div>
+            <div class="panch-time-row blue">
+              <span>${t('combo.gowriNalla')}</span>
+              <b class="mono">☀ ${selDayRec.gowriNallaNeram.day} · ☾ ${selDayRec.gowriNallaNeram.night}</b>
+            </div>
+            <div class="panch-kalam-grid">
+              <div class="panch-kalam care">
+                <span>${t('combo.rahuKalam')}</span>
+                <b class="mono">${selDayRec.rahuKalam}</b>
+              </div>
+              <div class="panch-kalam gold">
+                <span>${t('combo.yamagandam')}</span>
+                <b class="mono">${selDayRec.yamagandam}</b>
+              </div>
+              <div class="panch-kalam violet">
+                <span>${t('combo.kuligai')}</span>
+                <b class="mono">${selDayRec.kuligai}</b>
+              </div>
+              <div class="panch-kalam good">
+                <span>${t('combo.abhijit')}</span>
+                <b class="mono">${selDayRec.abhijit}</b>
+              </div>
+            </div>
+            <div class="panch-time-row mute">
+              <span>${t('combo.shoolam')}</span>
+              <b>${shoolamTxt}</b>
+            </div>
+          </div>
+
+          <!-- INTERACTIVE 8-SLOT GOWRI PANCHANGAM (DAY / NIGHT) -->
+          <div class="panch-gowri-box">
+            <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+              <span class="combo-sub-k">${t('combo.gowriTitle')}</span>
+              <div class="combo-seg-group">
+                <button type="button" class="combo-seg-btn ${comboUiState.gowriMode === 'day' ? 'active' : ''}" data-gowri-mode="day">☀ ${t('combo.gowriDay')}</button>
+                <button type="button" class="combo-seg-btn ${comboUiState.gowriMode === 'night' ? 'active' : ''}" data-gowri-mode="night">☾ ${t('combo.gowriNight')}</button>
+              </div>
+            </div>
+            <div class="panch-gowri-grid">
+              ${gowriList
+                .map(
+                  (gs) => `
+                <div class="panch-gowri-slot ${gs.good ? 'good' : 'care'}">
+                  <b>${isTa ? gs.ta : gs.en}</b>
+                  <span class="mono">${gs.range}</span>
+                </div>`,
+                )
+                .join('')}
+            </div>
+          </div>
+        </aside>
+      </div>`;
+            })()
+          : `
       <div class="combo-workspace">
         <section class="card combo-matrix-card" aria-label="Interactive Rashi, Nakshatra and Dasha Matrix">
           <div class="card-head" style="margin-bottom:10px">
             <div class="combo-seg-group" role="tablist" aria-label="Matrix Visualization Mode">
               <button type="button" role="tab" class="combo-seg-btn ${comboUiState.lens === 'rashi_nak' ? 'active' : ''}" data-combo-lens="rashi_nak" aria-selected="${comboUiState.lens === 'rashi_nak'}">${t('combo.lensRashiNak')}</button>
+              <button type="button" role="tab" class="combo-seg-btn ${comboUiState.lens === 'calendar' ? 'active' : ''}" data-combo-lens="calendar" aria-selected="${comboUiState.lens === 'calendar'}">${t('combo.lensCalendar')}</button>
               <button type="button" role="tab" class="combo-seg-btn ${comboUiState.lens === 'rashi_dasha' ? 'active' : ''}" data-combo-lens="rashi_dasha" aria-selected="${comboUiState.lens === 'rashi_dasha'}">${t('combo.lensRashiDasha')}</button>
               <button type="button" role="tab" class="combo-seg-btn ${comboUiState.lens === 'nak_5d' ? 'active' : ''}" data-combo-lens="nak_5d" aria-selected="${comboUiState.lens === 'nak_5d'}">${t('combo.lensNak5d')}</button>
             </div>
@@ -779,7 +1018,8 @@ export function renderCombosView(container) {
             </ul>
           </div>
         </aside>
-      </div>
+      </div>`
+      }
 
       <!-- 4. GLOBAL REGIONAL SUNRISE VARIATION COMPARISON -->
       <section class="card combo-region-card" aria-label="Regional Sunrise Panchanga Comparison">
@@ -852,7 +1092,39 @@ export function renderCombosView(container) {
     const lensPick = e.target.closest('[data-combo-lens]')?.dataset.comboLens;
     if (lensPick) {
       comboUiState.lens = lensPick;
+      runViewTransition(() => render(), {dir: 'fade'});
+      return;
+    }
+
+    const panchDay = e.target.closest('[data-panch-day]')?.dataset.panchDay;
+    if (panchDay) {
+      const [y, m, d] = panchDay.split('-').map(Number);
+      if (y && m && d) {
+        comboUiState.anchorDate = {year: y, month: m, day: d};
+        render();
+      }
+      return;
+    }
+
+    const panchMonthShift = e.target.closest('[data-panch-month-shift]')?.dataset.panchMonthShift;
+    if (panchMonthShift) {
+      const dt = new Date(Date.UTC(comboUiState.anchorDate.year, comboUiState.anchorDate.month - 1 + Number(panchMonthShift), 1));
+      comboUiState.anchorDate = {year: dt.getUTCFullYear(), month: dt.getUTCMonth() + 1, day: 1};
+      runViewTransition(() => render(), {dir: Number(panchMonthShift) > 0 ? 'forward' : 'back'});
+      return;
+    }
+
+    const gMode = e.target.closest('[data-gowri-mode]')?.dataset.gowriMode;
+    if (gMode) {
+      comboUiState.gowriMode = gMode;
       render();
+      return;
+    }
+
+    const inspChandra = e.target.closest('[data-inspect-chandra]')?.dataset.inspectChandra;
+    if (inspChandra !== undefined) {
+      comboUiState.lens = 'rashi_nak';
+      pickRashiBand(Number(inspChandra));
       return;
     }
 

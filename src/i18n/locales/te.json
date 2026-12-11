@@ -161,7 +161,25 @@
     "combo.trendTitle": "కాలపు గమనం",
     "combo.trendDaySub": "తదుపరి 7 రోజులు · చంద్రాష్టమ & ఉత్తమ రోజులు",
     "combo.trendMonthSub": "నెలవారీ గమనం · 15 సూర్యోదయ కొలతలు",
-    "combo.trendYearSub": "12-నెలల గమనం · గురు, శని ప్రభావం"
+    "combo.trendYearSub": "12-నెలల గమనం · గురు, శని ప్రభావం",
+    "combo.lensCalendar": "పంచాంగం క్యాలెండర్",
+    "combo.nallaNeram": "శుభ సమయం",
+    "combo.gowriNalla": "గౌరీ శుభ సమయం",
+    "combo.rahuKalam": "రాహు కాలం",
+    "combo.yamagandam": "యమగండం",
+    "combo.kuligai": "గుళిక కాలం",
+    "combo.abhijit": "అభిజిత్ ముహూర్తం",
+    "combo.shoolam": "శూలం & పరిహారం",
+    "combo.gowriTitle": "గౌరీ పంచాంగం",
+    "combo.gowriDay": "పగలు",
+    "combo.gowriNight": "రాత్రి",
+    "combo.monthChandraTitle": "నెలవారీ చంద్రాష్టమ తేదీలు (రాశి వారీగా)",
+    "combo.monthChandraSub": "ఆ రోజు పంచాంగం చూడటానికి ఏదైనా తేదీని క్లిక్ చేయండి",
+    "combo.dailySheetTitle": "దినసరి పంచాంగం",
+    "combo.inspectCohort": "పట్టికలో చూడండి →",
+    "prof.switchTitle": "జాతకం మార్చండి",
+    "prof.editCurrent": "సవరించు",
+    "prof.addNew": "+ కొత్త జాతకం"
   },
   "astro": {
     "grahas": [

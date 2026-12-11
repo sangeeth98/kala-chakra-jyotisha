@@ -12,8 +12,16 @@ const assetsDir = path.join(distDir, 'assets');
 fs.rmSync(distDir, {recursive: true, force: true});
 fs.mkdirSync(assetsDir, {recursive: true});
 
-// Copy crisp self-hosted Latin WOFF2 fonts so typography renders identically offline & on GitHub Pages
+// Copy crisp self-hosted modern variable WOFF2 fonts (Space Grotesk display, Plus Jakarta Sans UI, JetBrains Mono data)
 const fontCopies = [
+  {
+    src: path.join(rootDir, 'node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2'),
+    out: 'plus-jakarta-sans-latin-wght.woff2',
+  },
+  {
+    src: path.join(rootDir, 'node_modules/@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2'),
+    out: 'space-grotesk-latin-wght.woff2',
+  },
   {
     src: path.join(rootDir, 'node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'),
     out: 'inter-latin-wght.woff2',
@@ -39,6 +47,22 @@ for (const f of fontCopies) {
 }
 
 const fontFaceCss = `@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('./assets/plus-jakarta-sans-latin-wght.woff2') format('woff2-variations'),
+       url('./assets/plus-jakarta-sans-latin-wght.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url('./assets/space-grotesk-latin-wght.woff2') format('woff2-variations'),
+       url('./assets/space-grotesk-latin-wght.woff2') format('woff2');
+}
+@font-face {
   font-family: 'Inter';
   font-style: normal;
   font-display: swap;

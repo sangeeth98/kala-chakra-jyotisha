@@ -254,7 +254,25 @@
     "combo.trendTitle": "अवधि प्रवाह वक्र",
     "combo.trendDaySub": "अगले 7 सूर्योदय · चंद्राष्टम व श्रेष्ठ दिन देखें",
     "combo.trendMonthSub": "मासिक प्रवाह · 15 सूर्योदय नमूने",
-    "combo.trendYearSub": "12-मासिक प्रवाह · गुरु, शनि व मौसमी तरंग"
+    "combo.trendYearSub": "12-मासिक प्रवाह · गुरु, शनि व मौसमी तरंग",
+    "combo.lensCalendar": "पंचांग कैलेंडर",
+    "combo.nallaNeram": "शुभ समय (नल्ल नेरम)",
+    "combo.gowriNalla": "गौरी शुभ समय",
+    "combo.rahuKalam": "राहु काल",
+    "combo.yamagandam": "यमगंड",
+    "combo.kuligai": "गुलिक काल",
+    "combo.abhijit": "अभिजित मुहूर्त",
+    "combo.shoolam": "दिशा शूल व परिहार",
+    "combo.gowriTitle": "गौरी पंचांग",
+    "combo.gowriDay": "दिन",
+    "combo.gowriNight": "रात",
+    "combo.monthChandraTitle": "मासिक चंद्राष्टम तिथियाँ (राशि अनुसार)",
+    "combo.monthChandraSub": "उस दिन का पंचांग देखने के लिए किसी तिथि पर क्लिक करें",
+    "combo.dailySheetTitle": "दैनिक पंचांग पत्रक",
+    "combo.inspectCohort": "मैट्रिक्स में देखें →",
+    "prof.switchTitle": "कुंडली प्रोफ़ाइल बदलें",
+    "prof.editCurrent": "संपादित करें",
+    "prof.addNew": "+ नई कुंडली"
   },
   "astro": {
     "grahas": [

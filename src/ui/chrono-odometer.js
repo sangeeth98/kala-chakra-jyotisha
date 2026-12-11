@@ -158,23 +158,30 @@ export function createChronoOdometer(container, {onJumpAge, onJumpDate, compact 
       if (!isOpen || !lastState) return;
       const items = buildTapeItems(id, lastState);
       tapeEl.innerHTML = items
-        .map(
-          (it) => `<div class="odo-tape-row ${it.active ? 'active' : ''} ${it.disabled ? 'empty' : ''}" data-dim="${it.dim}">
-            ${it.color && it.text ? `<span class="p-dot" style="background:${it.color};width:6px;height:6px"></span>` : ''}
+        .map((it, idx) => {
+          const off = idx - 3;
+          if (it.disabled || !it.text) {
+            return `<div class="odo-tape-row empty" data-dim="${it.dim}" aria-hidden="true"></div>`;
+          }
+          return `<button type="button" class="odo-tape-row ${it.active ? 'active' : ''}" data-dim="${it.dim}" data-tape-col="${id}" data-tape-off="${off}" tabindex="-1">
+            ${it.color ? `<span class="p-dot" style="background:${it.color};width:6px;height:6px"></span>` : ''}
             <span class="odo-tape-txt">${it.text}</span>
             ${it.sub ? `<span class="odo-tape-sub">${it.sub}</span>` : ''}
-          </div>`,
-        )
+          </button>`;
+        })
         .join('');
     });
   }
+
+  let hoveredCol = null;
 
   function openTape(colId, autoHideMs = 0) {
     clearTimeout(hideTimer);
     activeCol = colId;
     renderActiveTape();
-    if (autoHideMs > 0) {
+    if (autoHideMs > 0 && hoveredCol !== colId) {
       hideTimer = setTimeout(() => {
+        if (hoveredCol === activeCol) return;
         activeCol = null;
         renderActiveTape();
       }, autoHideMs);
@@ -188,6 +195,7 @@ export function createChronoOdometer(container, {onJumpAge, onJumpDate, compact 
       renderActiveTape();
     } else {
       hideTimer = setTimeout(() => {
+        if (hoveredCol === activeCol) return;
         activeCol = null;
         renderActiveTape();
       }, delayMs);
@@ -279,7 +287,35 @@ export function createChronoOdometer(container, {onJumpAge, onJumpDate, compact 
     if (activeCol) renderActiveTape();
   }
 
-  // Hover + Mouse Wheel Scrolling (opens vertical tape immediately, retracts cleanly after scroll stops)
+  // Hovering a column unfurls the clickable vertical tape and keeps it open until the pointer leaves!
+  wrap.querySelectorAll('[data-odo-col]').forEach((colEl) => {
+    const colId = colEl.dataset.odoCol;
+    colEl.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'touch') return;
+      hoveredCol = colId;
+      openTape(colId, 0);
+    });
+    colEl.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'touch') return;
+      if (hoveredCol === colId) hoveredCol = null;
+      if (!drag) closeTape(220);
+    });
+  });
+
+  // Direct mouse click on any neighboring row inside the vertical tape jumps immediately without closing!
+  wrap.addEventListener('click', (e) => {
+    const rowBtn = e.target.closest('[data-tape-off]');
+    if (!rowBtn) return;
+    e.stopPropagation();
+    const colId = rowBtn.dataset.tapeCol;
+    const off = Number(rowBtn.dataset.tapeOff);
+    if (colId && Number.isFinite(off) && off !== 0) {
+      stepColumn(colId, off);
+      openTape(colId, 0);
+    }
+  });
+
+  // Hover + Mouse Wheel Scrolling (keeps tape visible while hovered, retracts cleanly after leaving)
   wrap.addEventListener(
     'wheel',
     (e) => {
@@ -294,19 +330,20 @@ export function createChronoOdometer(container, {onJumpAge, onJumpDate, compact 
         wheelAccum = 0;
         stepColumn(colId, dir);
       }
-      openTape(colId, 820);
+      openTape(colId, hoveredCol === colId ? 0 : 950);
     },
     {passive: false},
   );
 
-  // Touch & Mouse Vertical Drag Scrolling on any Odometer Column
+  // Touch & Mouse Vertical Drag Scrolling on any Odometer Column (never hijack clicks inside .odo-tape!)
   let drag = null;
   wrap.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.odo-tape')) return;
     const colEl = e.target.closest('[data-odo-col]');
     if (!colEl) return;
     const colId = colEl.dataset.odoCol;
     drag = {colId, colEl, lastY: e.clientY, accum: 0, moved: false};
-    colEl.setPointerCapture(e.pointerId);
+    try { colEl.setPointerCapture(e.pointerId); } catch {}
     openTape(colId, 0);
   });
 
@@ -331,11 +368,12 @@ export function createChronoOdometer(container, {onJumpAge, onJumpDate, compact 
     const wasTap = !drag.moved;
     const colId = drag.colId;
     drag = null;
-    if (wasTap) {
-      // Quick tap briefly peeks the vertical tape then retracts cleanly
-      openTape(colId, 1100);
+    if (hoveredCol === colId) {
+      openTape(colId, 0);
+    } else if (wasTap) {
+      openTape(colId, 1600);
     } else {
-      closeTape(140);
+      closeTape(240);
     }
   };
   wrap.addEventListener('pointerup', endDrag);
@@ -357,9 +395,30 @@ export function createChronoOdometer(container, {onJumpAge, onJumpDate, compact 
     }
   });
 
+  // Close tape reliably the instant the pointer moves outside the active column or clicks elsewhere
+  document.addEventListener('pointermove', (e) => {
+    if (!activeCol || drag || e.pointerType === 'touch') return;
+    const activeEl = wrap.querySelector(`.odo-col[data-odo-col="${activeCol}"]`);
+    if (activeEl && !activeEl.contains(e.target)) {
+      hoveredCol = null;
+      closeTape(140);
+    }
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!activeCol) return;
+    if (!wrap.contains(e.target)) {
+      hoveredCol = null;
+      closeTape(0);
+    }
+  });
+
   return {
     el: wrap,
     update,
+    close() {
+      hoveredCol = null;
+      closeTape(0);
+    },
     isRolling: () => activeCol !== null,
     getActiveCol: () => activeCol,
   };

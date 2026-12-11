@@ -151,7 +151,25 @@
     "combo.trendTitle": "ಅವಧಿಯ ಹರಿವು",
     "combo.trendDaySub": "ಮುಂದಿನ 7 ದಿನಗಳು · ಚಂದ್ರಾಷ್ಟಮ & ಶುಭ ದಿನಗಳು",
     "combo.trendMonthSub": "ತಿಂಗಳ ಹರಿವು · 15 ಸೂರ್ಯೋದಯ ಮಾದರಿಗಳು",
-    "combo.trendYearSub": "12-ತಿಂಗಳ ಹರಿವು · ಗುರು, ಶನಿ ಚಲನೆ"
+    "combo.trendYearSub": "12-ತಿಂಗಳ ಹರಿವು · ಗುರು, ಶನಿ ಚಲನೆ",
+    "combo.lensCalendar": "ಪಂಚಾಂಗ ಕ್ಯಾಲೆಂಡರ್",
+    "combo.nallaNeram": "ಶುಭ ಸಮಯ",
+    "combo.gowriNalla": "ಗೌರಿ ಶುಭ ಸಮಯ",
+    "combo.rahuKalam": "ರಾಹು ಕಾಲ",
+    "combo.yamagandam": "ಯಮಗಂಡ",
+    "combo.kuligai": "ಗುಳಿಕ ಕಾಲ",
+    "combo.abhijit": "ಅಭಿಜಿತ್ ಮುಹೂರ್ತ",
+    "combo.shoolam": "ಶೂಲ & ಪರಿಹಾರ",
+    "combo.gowriTitle": "ಗೌರಿ ಪಂಚಾಂಗ",
+    "combo.gowriDay": "ಹಗಲು",
+    "combo.gowriNight": "ರಾತ್ರಿ",
+    "combo.monthChandraTitle": "ಮಾಸಿಕ ಚಂದ್ರಾಷ್ಟಮ ದಿನಾಂಕಗಳು",
+    "combo.monthChandraSub": "ಆ ದಿನದ ಪಂಚಾಂಗ ನೋಡಲು ದಿನಾಂಕದ ಮೇಲೆ ಕ್ಲಿಕ್ ಮಾಡಿ",
+    "combo.dailySheetTitle": "ದೈನಂದಿನ ಪಂಚಾಂಗ",
+    "combo.inspectCohort": "ಕೋಷ್ಟಕದಲ್ಲಿ ನೋಡಿ →",
+    "prof.switchTitle": "ಜಾತಕ ಬದಲಿಸಿ",
+    "prof.editCurrent": "ತಿದ್ದುಪಡಿ",
+    "prof.addNew": "+ ಹೊಸ ಜಾತಕ"
   },
   "astro": {
     "grahas": [

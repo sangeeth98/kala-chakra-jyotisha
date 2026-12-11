@@ -3,8 +3,8 @@
 // across proportional sections at 4 selectable time frequencies: 100Y (Eras), Era (Bhuktis),
 // Year (12 Months), and Month (Daily Almanac strip).
 
-import {buildMonthAlmanac, clamp, GRAHAS, SIDEREAL_YEAR, toJulianDay} from '../engine/ephemeris.js';
-import {formatMonthShort, getLang, grahaName, grahaShort, t, tarabalaName} from '../i18n/index.js';
+import {buildMonthAlmanac, clamp, fromJulianDay, GRAHAS, SIDEREAL_YEAR, toJulianDay} from '../engine/ephemeris.js';
+import {formatDisplayDate, formatMonthShort, getLang, grahaName, grahaShort, t, tarabalaName} from '../i18n/index.js';
 
 const FREQS = [
   {id: 'life', key: 'seeker.100y'},
@@ -34,6 +34,8 @@ export function createTimelineSeeker(container, {onSeek, onFreqChange}) {
     <div class="seg-track" tabindex="0" role="slider" aria-label="Slide segmented timeline bar to seek periods" aria-valuemin="0" aria-valuemax="100" aria-valuenow="36">
       <div class="seg-cells"></div>
       <div class="seg-pins" aria-hidden="true"></div>
+      <div class="seg-hover-line" hidden aria-hidden="true"></div>
+      <div class="seg-hover-tip" hidden role="tooltip"></div>
       <div class="seg-needle" aria-hidden="true"></div>
     </div>
   `;
@@ -42,6 +44,8 @@ export function createTimelineSeeker(container, {onSeek, onFreqChange}) {
   const track = wrap.querySelector('.seg-track');
   const cellsEl = wrap.querySelector('.seg-cells');
   const pinsEl = wrap.querySelector('.seg-pins');
+  const hoverLineEl = wrap.querySelector('.seg-hover-line');
+  const hoverTipEl = wrap.querySelector('.seg-hover-tip');
   const needleEl = wrap.querySelector('.seg-needle');
 
   let freq = 'life'; // 'life' | 'era' | 'year' | 'month'
@@ -50,6 +54,7 @@ export function createTimelineSeeker(container, {onSeek, onFreqChange}) {
   let lastCellsSig = '';
   let lastMonthCacheKey = '';
   let lastMonthAlmanac = null;
+  let lastAppState = null;
 
   function computeSpanAndSegments(profile, astro, age) {
     const tz = profile.birth.tz || 5.5;
@@ -172,6 +177,7 @@ export function createTimelineSeeker(container, {onSeek, onFreqChange}) {
       wrap.querySelectorAll('[data-seg-freq]').forEach((b) => b.classList.toggle('active', b.dataset.segFreq === freq));
     }
     const {profile, astro, age, allEvents} = appState;
+    lastAppState = appState;
     const {min, max, sig, segments} = computeSpanAndSegments(profile, astro, age);
     spanMin = min;
     spanMax = max;
@@ -219,6 +225,57 @@ export function createTimelineSeeker(container, {onSeek, onFreqChange}) {
     return clamp(spanMin + frac * (spanMax - spanMin), 0, 100);
   }
 
+  function updateHoverPreview(clientX) {
+    if (!lastAppState) return;
+    const r = track.getBoundingClientRect();
+    if (r.width <= 0) return;
+    const frac = clamp((clientX - r.left) / r.width, 0, 1);
+    const hoverAge = clamp(spanMin + frac * (spanMax - spanMin), 0, 100);
+    const {profile, allEvents} = lastAppState;
+    const cal = fromJulianDay(profile.birth.jd + hoverAge * SIDEREAL_YEAR, profile.birth.tz || 5.5);
+    const datePretty = formatDisplayDate(cal.year, cal.month, cal.day);
+
+    // Find active Mahadasha & Antardasha at hovered age
+    const dashas = profile.dashaData.dashas;
+    const maha = dashas.find((d) => hoverAge >= d.startAge && hoverAge < d.endAge) || dashas[dashas.length - 1];
+    const antar = maha?.antardashas?.find((a) => hoverAge >= a.startAge && hoverAge < a.endAge) || maha?.antardashas?.[0];
+    const dashaTxt = maha ? `${grahaName(maha.lord)}${antar ? ` → ${grahaName(antar.subLord)}` : ''}` : '';
+
+    // Check if hovering near a Turning Point pin or daily almanac day
+    const span = Math.max(0.01, spanMax - spanMin);
+    const nearEv = (allEvents || profile.events).find(
+      (ev) => (ev.intensity === 'MAJOR' || ev.category === 'PERSONAL') && Math.abs(ev.age - hoverAge) / span < 0.018,
+    );
+    let extraLine = '';
+    if (nearEv) {
+      extraLine = `<div class="seg-tip-ev">◆ ${nearEv.title}</div>`;
+    } else if (freq === 'month' && lastMonthAlmanac) {
+      const dRec = lastMonthAlmanac.days.find((d) => d.day === cal.day);
+      if (dRec) {
+        extraLine = `<div class="seg-tip-sub">${dRec.chandrashtama ? `⚠ ${t('term.chandrashtama')}` : `${t('term.tarabala')}: ${tarabalaName(dRec.tarabala.num)}`}</div>`;
+      }
+    }
+
+    hoverLineEl.hidden = false;
+    hoverLineEl.style.left = `${(frac * 100).toFixed(3)}%`;
+    hoverTipEl.hidden = false;
+    hoverTipEl.innerHTML = `
+      <div class="seg-tip-top">
+        <b>${datePretty}</b>
+        <span class="mono">${hoverAge.toFixed(1)}y</span>
+      </div>
+      ${dashaTxt ? `<div class="seg-tip-dasha">${dashaTxt}</div>` : ''}
+      ${extraLine}
+    `;
+    const clampedPct = clamp(frac * 100, 10, 90);
+    hoverTipEl.style.left = `${clampedPct.toFixed(2)}%`;
+  }
+
+  function hideHoverPreview() {
+    hoverLineEl.hidden = true;
+    hoverTipEl.hidden = true;
+  }
+
   let dragging = false;
   let moved = false;
   let startX = 0;
@@ -228,19 +285,31 @@ export function createTimelineSeeker(container, {onSeek, onFreqChange}) {
     moved = false;
     startX = e.clientX;
     track.setPointerCapture(e.pointerId);
+    updateHoverPreview(e.clientX);
     onSeek(ageFromClientX(e.clientX), true);
   });
 
   track.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'touch' || dragging) updateHoverPreview(e.clientX);
     if (!dragging) return;
     if (Math.abs(e.clientX - startX) > 3) moved = true;
     onSeek(ageFromClientX(e.clientX), true);
+  });
+
+  track.addEventListener('pointerleave', () => {
+    if (!dragging) hideHoverPreview();
   });
 
   track.addEventListener('pointerup', (e) => {
     if (!dragging) return;
     dragging = false;
     if (!moved) onSeek(ageFromClientX(e.clientX), false);
+    if (e.pointerType === 'touch') hideHoverPreview();
+  });
+
+  track.addEventListener('pointercancel', () => {
+    dragging = false;
+    hideHoverPreview();
   });
 
   // Hover + Mouse Wheel directly scrubs timeline at the active frequency band

@@ -32,6 +32,7 @@ import {createCockpit} from './ui/cockpit.js';
 import {computeDailyVerdict, createDailyModal} from './ui/daily-modal.js';
 import {createHelpModal} from './ui/help-modal.js';
 import {createLanguagePicker} from './ui/lang-picker.js';
+import {runViewTransition} from './ui/motion.js';
 import {createOnboardingView} from './ui/onboarding.js';
 import {createProfileRoller} from './ui/profile-roller.js';
 import {applyThemePreference, cycleThemePreference, getThemePreference, onThemeChange, themeLabel} from './ui/theme.js';
@@ -295,7 +296,7 @@ function bootApp() {
             <div id="readerOdoHost" class="reader-odo-host"></div>
           </div>
           <div class="time-controls">
-            <button type="button" id="trPlay" class="btn btn-sm btn-primary" aria-pressed="false" title="Play / Pause Time Flow (Space)">▶ Play</button>
+            <button type="button" id="trPlay" class="btn btn-sm btn-primary" title="Play / Pause Time Flow (Space)">▶ Play</button>
             <button type="button" id="trSpeedBtn" class="btn btn-sm" title="Click or scroll to change playback speed">3 mo/s</button>
             <button type="button" id="trNatal" class="btn btn-sm btn-subtle">Birth</button>
             <button type="button" id="trToday" class="btn btn-sm btn-subtle">Today</button>
@@ -376,7 +377,7 @@ function bootApp() {
   const readerProfileRoller = createProfileRoller($('#readerProfileHost'), {
     compact: true,
     onSwitchProfile: (id) => actions.switchProfile(id),
-    onOpenManager: () => actions.openBirthModal(),
+    onOpenManager: (startNew) => actions.openBirthModal(Boolean(startNew)),
   });
 
   const readerLangPicker = createLanguagePicker($('#readerLangHost'), {
@@ -434,7 +435,6 @@ function bootApp() {
 
     const playBtn = $('#trPlay');
     playBtn.textContent = playing ? `⏸ ${t('btn.pause')}` : `▶ ${t('btn.play')}`;
-    playBtn.setAttribute('aria-pressed', String(playing));
     $('#trSpeedBtn').textContent = PLAY_SPEEDS[playSpeedIdx]?.label || '3 mo/s';
 
     readerEl.querySelectorAll('.nav-tabs [data-nav]').forEach((btn) => {
@@ -690,6 +690,10 @@ function bootApp() {
       cancelWarp();
       birthModal.open('primary', getActiveRecord(), profiles, startNew);
     },
+    openProfileSwitcher() {
+      if (isCockpitActive()) cockpit.profileRoller.toggle();
+      else readerProfileRoller.toggle();
+    },
     openSpouseModal() {
       stopPlayback();
       cancelWarp();
@@ -750,15 +754,25 @@ function bootApp() {
     openCombosFullscreen() {
       stopPlayback();
       cancelWarp();
-      combosFullscreen = true;
-      renderAll();
-      window.scrollTo({top: 0, behavior: 'instant'});
+      runViewTransition(
+        () => {
+          combosFullscreen = true;
+          renderAll();
+          window.scrollTo({top: 0, behavior: 'instant'});
+        },
+        {dir: 'zoom', animateEl: () => combosShell, focusTarget: () => combosShell.querySelector('#fsCombosBackBtn')},
+      );
     },
     closeCombosFullscreen() {
-      combosFullscreen = false;
-      if (activeTab === 'combos') activeTab = 'observatory';
-      renderAll();
-      window.scrollTo({top: 0, behavior: 'instant'});
+      runViewTransition(
+        () => {
+          combosFullscreen = false;
+          if (activeTab === 'combos') activeTab = 'observatory';
+          renderAll();
+          window.scrollTo({top: 0, behavior: 'instant'});
+        },
+        {dir: 'back', animateEl: () => (profile ? (isCockpitActive() ? cockpit.el : readerEl) : onboarding.el)},
+      );
     },
   };
 
@@ -846,10 +860,16 @@ function bootApp() {
         actions.openCombosFullscreen();
         return;
       }
-      activeTab = nav;
-      persist();
-      renderAll();
-      window.scrollTo({top: 0, behavior: 'instant'});
+      if (nav !== activeTab) {
+        const prevIdx = NAV_TABS.findIndex((x) => x.id === activeTab);
+        const nextIdx = NAV_TABS.findIndex((x) => x.id === nav);
+        runViewTransition(() => {
+          activeTab = nav;
+          persist();
+          renderAll();
+          window.scrollTo({top: 0, behavior: 'instant'});
+        }, {dir: nextIdx > prevIdx ? 'forward' : 'back', animateEl: () => viewHost});
+      }
       return;
     }
     const step = e.target.closest('[data-step]')?.dataset.step;
@@ -1031,7 +1051,7 @@ function bootApp() {
         const curIdx = profiles.findIndex((p) => p.id === activeProfileId);
         actions.switchProfile(profiles[(curIdx + 1) % profiles.length].id);
       } else {
-        actions.openBirthModal();
+        actions.openProfileSwitcher();
       }
       e.preventDefault();
       return;

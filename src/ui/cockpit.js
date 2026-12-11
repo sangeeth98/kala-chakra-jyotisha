@@ -25,6 +25,7 @@ import {createChronoOdometer} from './chrono-odometer.js';
 import {computeDailyVerdict} from './daily-modal.js';
 import {renderKundali} from './kundali.js';
 import {createLanguagePicker} from './lang-picker.js';
+import {runViewTransition} from './motion.js';
 import {createOrrery3D} from './orrery-3d.js';
 import {createProfileRoller} from './profile-roller.js';
 import {getDimPalette, isDarkTheme, themeLabel} from './theme.js';
@@ -128,12 +129,12 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
           <span class="ck-expand-cue" aria-hidden="true">⤢</span>
         </div>
         <div class="ck-prog-track"><div id="ckMahaProg" class="ck-prog-fill"></div></div>
-        <div id="ckActiveEvent" class="ck-quest-box"></div>
         <div class="ck-quest-actions">
           <button type="button" id="ckPrevEv" class="ck-pill ck-pill-xs">◀ Prev</button>
           <button type="button" id="ckNextEv" class="ck-pill ck-pill-xs">Next ▶</button>
           <button type="button" class="ck-pill ck-pill-xs" data-ck-drawer="timeline">Dossiers</button>
         </div>
+        <div id="ckActiveEvent" class="ck-quest-box"></div>
       </section>
     </aside>
 
@@ -183,10 +184,13 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     <section id="ckDrawer" class="ck-drawer" hidden aria-label="Detailed Analysis Overlay">
       <div class="ck-drawer-head">
         <div>
-          <h2 id="ckDrawerTitle" class="ck-drawer-title"></h2>
+          <h2 id="ckDrawerTitle" class="ck-drawer-title" tabindex="-1"></h2>
           <div id="ckDrawerSub" class="ck-drawer-sub"></div>
         </div>
-        <button type="button" id="ckDrawerClose" class="ck-pill ck-pill-accent" data-kbd="Esc" data-kbd-pos="bottom" aria-keyshortcuts="Escape">Back to 3D Stage</button>
+        <div class="row" style="gap:6px;align-items:center;flex-shrink:0">
+          <button type="button" id="ckDrawerProfBtn" class="ck-pill" title="Switch or manage birth profiles (Key P)"></button>
+          <button type="button" id="ckDrawerClose" class="ck-pill ck-pill-accent" data-kbd="Esc" data-kbd-pos="bottom" aria-keyshortcuts="Escape">Back to 3D Stage</button>
+        </div>
       </div>
       <div id="ckDrawerBody" class="ck-drawer-body"></div>
     </section>
@@ -203,7 +207,7 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
         </div>
 
         <div class="ck-tr-controls">
-          <button type="button" id="ckPlay" class="ck-pill ck-pill-accent" data-kbd="Space" aria-keyshortcuts="Space" aria-pressed="false" title="Play / Pause Time Flow (Space)">▶ Play</button>
+          <button type="button" id="ckPlay" class="ck-pill ck-pill-accent" data-kbd="Space" aria-keyshortcuts="Space" title="Play / Pause Time Flow (Space)">▶ Play</button>
           <button type="button" id="ckSpeedBtn" class="ck-pill ck-speed-pill" data-kbd="S" aria-keyshortcuts="s" title="Click, scroll, or press S to change playback speed">3 mo/s</button>
           <button type="button" id="ckBirthJump" class="ck-pill ck-pill-xs" data-kbd="O" aria-keyshortcuts="o" title="Jump to Birth Origin (Key O)">Birth</button>
           <button type="button" id="ckTodayJump" class="ck-pill ck-pill-xs" data-kbd="J" aria-keyshortcuts="j" title="Jump to Today (Key J)">Today</button>
@@ -284,7 +288,7 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
 
   const profileRoller = createProfileRoller($('#ckProfileHost'), {
     onSwitchProfile: (id) => actions.switchProfile(id),
-    onOpenManager: () => actions.openBirthModal(),
+    onOpenManager: (startNew) => actions.openBirthModal(Boolean(startNew)),
   });
 
   const langPicker = createLanguagePicker($('#ckLangHost'), {
@@ -362,6 +366,11 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     drawer.hidden = false;
     $('#ckDrawerTitle').textContent = t(`drawer.${openDrawer}.title`);
     $('#ckDrawerSub').textContent = t(`drawer.${openDrawer}.sub`);
+    const drProf = $('#ckDrawerProfBtn');
+    if (drProf) {
+      const cnt = appState.profiles?.length || 1;
+      drProf.innerHTML = `<span class="p-dot" style="background:var(--accent)"></span> ${appState.profile.birth.name}${cnt > 1 ? ` (${cnt})` : ''} ▾`;
+    }
 
     const darkKey = isDarkTheme() ? 'dark' : 'light';
     const langKey = getLang();
@@ -379,24 +388,42 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     else if (openDrawer === 'spouse') renderSpouseView(host, appState, actions);
   }
 
+  const DRAWER_ORDER = ['stage', 'observatory', 'timeline', 'calendar', 'dashas', 'spouse'];
+
   function setDrawer(name) {
     if (name === 'combos') {
       actions.openCombosFullscreen();
       return;
     }
-    openDrawer = name === 'stage' || !name ? null : name;
-    profileRoller.close();
-    if (openDrawer) {
-      tipEl.hidden = true;
-      lastTipKey = '';
-    }
-    wrap.querySelectorAll('[data-ck-drawer]').forEach((b) => {
-      if (b.getAttribute('role') === 'tab') {
-        const target = b.dataset.ckDrawer;
-        b.setAttribute('aria-selected', String((openDrawer || 'stage') === target));
+    const nextDrawer = name === 'stage' || !name ? null : name;
+    if (nextDrawer === openDrawer) return;
+    const prevIdx = DRAWER_ORDER.indexOf(openDrawer || 'stage');
+    const nextIdx = DRAWER_ORDER.indexOf(nextDrawer || 'stage');
+    const dir = nextDrawer && !openDrawer ? 'zoom' : !nextDrawer ? 'back' : nextIdx > prevIdx ? 'forward' : 'back';
+
+    const apply = () => {
+      openDrawer = nextDrawer;
+      profileRoller.close();
+      odometer.close();
+      if (openDrawer) {
+        tipEl.hidden = true;
+        lastTipKey = '';
       }
+      wrap.querySelectorAll('[data-ck-drawer]').forEach((b) => {
+        if (b.getAttribute('role') === 'tab') {
+          const target = b.dataset.ckDrawer;
+          b.setAttribute('aria-selected', String((openDrawer || 'stage') === target));
+        }
+      });
+      if (lastState) renderDrawerContent(lastState, true);
+    };
+
+    const wasOpen = Boolean(openDrawer);
+    runViewTransition(apply, {
+      dir,
+      animateEl: () => (openDrawer ? (wasOpen ? $('#ckDrawerBody') : $('#ckDrawer')) : null),
+      focusTarget: () => (openDrawer ? $('#ckDrawerTitle') : null),
     });
-    if (lastState) renderDrawerContent(lastState, true);
   }
 
   function update(appState, {playing, playSpeedIdx, wheelOpts, todayAstro, seekerFreq}) {
@@ -524,7 +551,6 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
 
     const playBtn = $('#ckPlay');
     playBtn.textContent = playing ? `⏸ ${t('btn.pause')}` : `▶ ${t('btn.play')}`;
-    playBtn.setAttribute('aria-pressed', String(playing));
     $('#ckSpeedBtn').textContent = playSpeeds[playSpeedIdx]?.label || '3 mo/s';
 
     renderDrawerContent(appState, false);
@@ -592,6 +618,7 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
     wrap.querySelectorAll('[data-cam]').forEach((b) => b.classList.toggle('active', b.dataset.cam === 'orrery'));
   });
   $('#ckDrawerClose').addEventListener('click', () => setDrawer('stage'));
+  $('#ckDrawerProfBtn').addEventListener('click', () => profileRoller.toggle());
 
   $('#ckPrevEv').addEventListener('click', () => {
     if (!lastState) return;
@@ -632,6 +659,7 @@ export function createCockpit({root, brandSvg, icons, playSpeeds, actions}) {
   return {
     el: wrap,
     langPicker,
+    profileRoller,
     update,
     setDrawer,
     getOpenDrawer: () => openDrawer,
